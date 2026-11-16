@@ -34,3 +34,48 @@ const uploadFile = async(file, filePath) => {
  
 
 export default uploadFile;
+
+
+
+
+// import React, { useState, useEffect, useContext } from 'react';
+// import { AuthContext } from '../../context/AuthContext';
+
+// import axios from 'axios';
+
+
+// const uploadAvatar = async (imageUri) => {
+//   const { currentUserId, userToken } = useContext(AuthContext);
+//   try {
+//     const formData = new FormData();
+
+//     formData.append('file', {
+//       uri: imageUri,
+//       name: 'avatar.jpg',
+//       type: 'image/jpeg',
+//     });
+
+//     const response = await axios.post(
+//       'https://www.freshsweeper.com/api/users/upload-avatar',
+//       formData,
+//       {
+//         headers: {
+//           'Content-Type': 'multipart/form-data',
+//           Authorization: `Bearer ${userToken}`,
+//         },
+//       }
+//     );
+//     console.log(response.data.avatar_url)
+//     return response.data.avatar_url;
+
+//   } catch (error) {
+//     console.error(
+//       'Avatar upload failed:',
+//       error.response?.data || error.message
+//     );
+
+//     throw error;
+//   }
+// };
+
+// export default uploadAvatar;

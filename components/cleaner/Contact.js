@@ -14,14 +14,20 @@ import {
 import { TextInput, Icon } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
+import {
+  parsePhoneNumberFromString,
+  AsYouType,
+} from 'libphonenumber-js';
 
 import { geocodeAddress } from '../../utils/geocodeAddress';
-import GoogleAutocomplete from '../shared/GooglePlacesAutocomplete';
-import AddressInput from '../shared/AddressInput';
+
 import userService from '../../services/connection/userService';
+import MapboxAutocomplete from '../shared/MapboxAutocomplete';
+import AddressInput from '../shared/AddressInput';
+import { MAP_BOX_SECRET_KEY } from '../../env';
 
 import { tSafe } from '../../utils/tSafe';
-import { GOOGLE_MAPS_API_KEY } from '../../env';
+
 import { useTheme } from '../../theme';
 import AppText from '../../ui/AppText';
 
@@ -54,6 +60,9 @@ const Contact = ({
 
   const [checkingPermission, setCheckingPermission] =
     useState(false);
+
+  const [countryCallingCode, setCountryCallingCode] = 
+    useState('+1');
 
   // ---------------------------------------
   // Save state
@@ -330,36 +339,37 @@ const Contact = ({
   // Phone formatting
   // ---------------------------------------
 
-  const formatPhoneNumber = (input) => {
-    const cleaned = String(input)
-      .replace(/\D/g, '')
-      .slice(0, 10);
-
+  const formatPhoneNumber = (value) => {
+    const cleaned = String(value || '').replace(/\D/g, '').slice(0, 10);
+  
     if (cleaned.length === 10) {
-      return `(${cleaned.slice(
-        0,
-        3
-      )}) ${cleaned.slice(
-        3,
-        6
-      )}-${cleaned.slice(6, 10)}`;
+      return (
+        '(' + cleaned.slice(0, 3) + ') ' +
+        cleaned.slice(3, 6) + '-' +
+        cleaned.slice(6, 10)
+      );
     }
-
-    return input;
+  
+    return cleaned;
   };
 
-  const handleInputChange = (
-    text,
-    input
-  ) => {
-    setInputs((prev) => ({
-      ...prev,
-      [input]:
-        input === 'phone'
-          ? formatPhoneNumber(text)
-          : text,
-    }));
-
+  const handleInputChange = (text, input) => {
+    if (input === 'phone') {
+      const cleaned = String(text || '')
+        .replace(/\D/g, '')
+        .slice(0, 10);
+  
+      setInputs((prev) => ({
+        ...prev,
+        phone: cleaned,
+      }));
+    } else {
+      setInputs((prev) => ({
+        ...prev,
+        [input]: text,
+      }));
+    }
+  
     if (errors[input]) {
       setErrors((prev) => ({
         ...prev,
@@ -384,59 +394,36 @@ const Contact = ({
 
   const validate = () => {
     let isValid = true;
-
-    const phonePattern =
-      /^\(\d{3}\) \d{3}-\d{4}$/;
-
-    if (!inputs.phone) {
-      handleError(
-        tSafe(
-          'phone_required',
-          'Phone number is required'
-        ),
-        'phone'
-      );
-
+  
+    // -----------------------------
+    // PHONE NUMBER VALIDATION
+    // -----------------------------
+    const cleanedPhone = String(inputs.phone || '').replace(/\D/g, '');
+  
+    if (!cleanedPhone) {
+      handleError('Phone number is required', 'phone');
       isValid = false;
-    } else if (
-      !phonePattern.test(inputs.phone)
-    ) {
-      handleError(
-        tSafe(
-          'invalid_phone_format',
-          'Invalid phone number format (e.g., (123) 456-7890)'
-        ),
-        'phone'
-      );
-
+    } else if (cleanedPhone.length !== 10) {
+      handleError('Please enter a valid 10-digit phone number', 'phone');
       isValid = false;
+    } else {
+      handleError(null, 'phone');
     }
-
-    if (!inputs.address) {
-      handleError(
-        tSafe(
-          'address_required',
-          'Address is required'
-        ),
-        'address'
-      );
-
-      isValid = false;
-    } else if (!coordinates) {
-      handleError(
-        tSafe(
-          'address_verify_required',
-          'Please verify your address'
-        ),
-        'address'
-      );
-
-      isValid = false;
-    }
-
+  
+    // -----------------------------
+    // ADDRESS VALIDATION
+    // KEEP YOUR EXISTING ADDRESS
+    // VALIDATION HERE
+    // -----------------------------
+  
+    // -----------------------------
+    // SUBMIT IF VALID
+    // -----------------------------
     if (isValid) {
       onSubmit();
     }
+  
+    return isValid;
   };
 
   // ---------------------------------------
@@ -452,20 +439,24 @@ const Contact = ({
 
     try {
       const data = {
-        userId,
-        address: inputs.address,
-        phone: inputs.phone,
-        ssn: inputs.ssn,
-        latitude: inputs.latitude,
-        longitude: inputs.longitude,
-        cityLong: inputs.cityLong,
-        cityShort: inputs.cityShort,
-        stateLong: inputs.stateLong,
-        stateShort: inputs.stateShort,
-        countryLong: inputs.countryLong,
-        countryShort: inputs.countryShort,
-        postalCode: inputs.postalCode,
+        userId: userId,
+        phone: String(inputs.phone || '').replace(/\D/g, ''),
+        address: inputs.address || '',
+        latitude: inputs.latitude || '',
+        longitude: inputs.longitude || '',
+        cityLong: inputs.cityLong || '',
+        cityShort: inputs.cityShort || '',
+        stateLong: inputs.stateLong || '',
+        stateShort: inputs.stateShort || '',
+        countryLong: inputs.countryLong || '',
+        countryShort: inputs.countryShort || '',
+        postalCode: inputs.postalCode || '',
+        ssn: inputs.ssn || '',
       };
+      
+      console.log('Contact update payload:', data);
+      
+      await userService.updateCleanerContact(data);
 
       const response =
         await userService.updateCleanerContact(
@@ -569,14 +560,13 @@ const Contact = ({
   // Google autocomplete errors
   // ---------------------------------------
 
-  const handleAutocompleteError = (
-    error
-  ) => {
+  const handleAutocompleteError = (error) => {
+    console.log('Cleaner Contact Mapbox error:', error);
+  
     if (
-      error === 'ZERO_RESULTS' ||
-      error === 'REQUEST_DENIED' ||
-      error === 'INVALID_REQUEST' ||
-      error === 'UNKNOWN_ERROR'
+      error === 'API_ERROR' ||
+      error === 'MISSING_TOKEN' ||
+      error === 'NO_RESULTS'
     ) {
       setAutocompleteError(
         tSafe(
@@ -584,8 +574,8 @@ const Contact = ({
           'Address service unavailable. Please enter manually.'
         )
       );
-
-      setShowGoogleAutocomplete(false);
+    } else if (!error) {
+      setAutocompleteError(null);
     }
   };
 
@@ -623,18 +613,16 @@ const Contact = ({
 
       {showGoogleAutocomplete && (
         <View style={styles.addressInputWrapper}>
-          <GoogleAutocomplete
+          <MapboxAutocomplete
             label={tSafe(
-              'property_address_label',
-              'Property Address'
+              'cleaner_address',
+              'Cleaner Address'
             )}
-            apiKey={GOOGLE_MAPS_API_KEY}
-            selected_address={
-              handleSelectedAddress
-            }
-            handleError={
-              handleAutocompleteError
-            }
+            accessToken={MAP_BOX_SECRET_KEY}
+            initialValue={inputs.address}
+            selected_address={handleManualAddressChange}
+            onSelectAddress={handleSelectedAddress}
+            handleError={handleAutocompleteError}
           />
         </View>
       )}
@@ -922,84 +910,59 @@ const Contact = ({
                     </AppText>
                   </View>
                 </View>
-
+                
                 <TextInput
-                  label={tSafe(
-                    'mobile_phone_label',
-                    'Mobile Phone'
-                  )}
-                  placeholder={tSafe(
-                    'mobile_phone_placeholder',
-                    'Mobile Phone'
-                  )}
-                  mode="outlined"
-                  value={inputs.phone}
-                  onChangeText={(text) =>
-                    handleInputChange(
-                      text,
-                      'phone'
-                    )
-                  }
-                  keyboardType="phone-pad"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  onFocus={() =>
-                    handleError(
-                      null,
-                      'phone'
-                    )
-                  }
-                  error={!!errors.phone}
-                  textColor={
-                    theme.input.text
-                  }
-                  outlineColor={
-                    errors.phone
-                      ? theme.status.error
-                      : theme.input.border
-                  }
-                  activeOutlineColor={
-                    errors.phone
-                      ? theme.status.error
-                      : theme.input.focus
-                  }
-                  placeholderTextColor={
-                    theme.input.placeholder
-                  }
-                  theme={{
-                    roundness: 16,
-                    colors: {
-                      primary:
-                        errors.phone
-                          ? theme.status.error
-                          : theme.input.focus,
-                      outline:
-                        errors.phone
-                          ? theme.status.error
-                          : theme.input.border,
-                      background:
-                        theme.input.background,
-                      text:
-                        theme.input.text,
-                      placeholder:
-                        theme.input.placeholder,
-                    },
-                  }}
-                  style={
-                    styles.phoneInput
-                  }
-                  right={
-                    inputs.phone &&
-                    !errors.phone ? (
-                      <TextInput.Icon
-                        icon="check-circle"
-                        color={
-                          theme.status.success
-                        }
+                    label={tSafe('mobile_phone_label', 'Mobile Phone')}
+                    placeholder={tSafe('mobile_phone_placeholder', 'Mobile Phone')}
+                    mode="outlined"
+                    value={formatPhoneNumber(inputs.phone)}
+                    onChangeText={(text) => handleInputChange(text, 'phone')}
+                    keyboardType="phone-pad"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    onFocus={() => handleError(null, 'phone')}
+                    error={!!errors.phone}
+                    textColor={theme.input.text}
+                    outlineColor={errors.phone ? theme.status.error : theme.input.border}
+                    activeOutlineColor={
+                      errors.phone ? theme.status.error : theme.input.focus
+                    }
+                    placeholderTextColor={theme.input.placeholder}
+                    theme={{
+                      roundness: 16,
+                      colors: {
+                        primary:
+                          errors.phone
+                            ? theme.status.error
+                            : theme.input.focus,
+                        outline:
+                          errors.phone
+                            ? theme.status.error
+                            : theme.input.border,
+                        background:
+                          theme.input.background,
+                        text:
+                          theme.input.text,
+                        placeholder:
+                          theme.input.placeholder,
+                      },
+                    }}
+                    style={styles.phoneInput}
+                    left={
+                      <TextInput.Affix
+                        text={countryCallingCode || '+1'}
                       />
-                    ) : null
-                  }
-                />
+                    }
+                    right={
+                      inputs.phone && !errors.phone ? (
+                        <TextInput.Icon
+                          icon="check-circle"
+                          color={theme.status.success}
+                        />
+                      ) : null
+                    }
+                  />
+                
 
                 {errors.phone && (
                   <View

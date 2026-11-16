@@ -36,7 +36,7 @@ const {currentUser, currentUserId} = useContext(AuthContext)
   const fetchCleanerFeedbacks = async() => {
     const response = await userService.getCleanerFeedbacks(pending_payment?.cleanerId)
     setReviews(response.data.data)
-    console.log(JSON.stringify(response.data.data, null, 2))
+    
   }
 
   const formatName = (name) => name ? name.charAt(0).toUpperCase() : '';

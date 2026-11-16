@@ -7,6 +7,8 @@ import React, {
 
 import {
   View,
+  Text,
+  Image,
   StyleSheet,
   Alert,
   ActivityIndicator,
@@ -37,6 +39,7 @@ import ROUTES from '../../constants/routes';
 
 import { useTheme } from '../../theme';
 import { AppText, AppCard } from '../../ui';
+import CustomCheckbox from '../../components/shared/CustomCheckbox';
 
 const ReplacementCleaner = () => {
   const navigation = useNavigation();
@@ -44,6 +47,35 @@ const ReplacementCleaner = () => {
 
   const { theme, isDark } = useTheme();
   const styles = createStyles(theme);
+
+
+  const getCleanerAvatar = (cleaner) =>
+  cleaner?.profileImage ||
+  cleaner?.profile_image ||
+  cleaner?.profilePicture ||
+  cleaner?.profile_picture ||
+  cleaner?.avatar ||
+  cleaner?.imageUrl ||
+  cleaner?.photo ||
+  null;
+
+  const getCleanerReviewCount = (cleaner) => {
+    const count =
+      cleaner?.reviewCount ??
+      cleaner?.review_count ??
+      cleaner?.totalReviews ??
+      cleaner?.total_reviews ??
+      cleaner?.numberOfReviews ??
+      cleaner?.reviewsCount;
+
+    if (count != null) {
+      return Number(count) || 0;
+    }
+
+    return Array.isArray(cleaner?.reviews)
+      ? cleaner.reviews.length
+      : 0;
+  };
 
   /*
    * =========================================================
@@ -388,6 +420,10 @@ const ReplacementCleaner = () => {
         if (!mountedRef.current) {
           return false;
         }
+
+        console.log(
+          '[ReplacementCleaner] First candidate data:',
+        );
 
         setCandidates(fetchedCandidates);
 
@@ -1280,6 +1316,15 @@ const ReplacementCleaner = () => {
     const cleanerName =
       getCleanerName(item);
 
+    const avatar = getCleanerAvatar(item);
+    
+    const averageRating = Number(
+      item?.averageRating ?? item?.rating ?? 0
+    );
+    
+    const totalRatings = Number(
+      item?.totalRatings ?? item?.total_ratings ?? 0
+    );
     return (
       <TouchableOpacity
         activeOpacity={0.75}
@@ -1304,14 +1349,14 @@ const ReplacementCleaner = () => {
               styles.cleanerCardAlreadyAssigned,
           ]}
         >
+          
           <View style={styles.checkboxContainer}>
-            <Checkbox
-              status={
-                isSelected ? 'checked' : 'unchecked'
-              }
+            <CustomCheckbox
+              checked={isSelected}
               onPress={() => handleToggleCleaner(item)}
               color={theme.brand.primary}
               uncheckedColor={theme.icon.muted}
+              checkboxSize={18}
               disabled={
                 sendingRequests ||
                 workflowBlockedRef.current
@@ -1325,18 +1370,28 @@ const ReplacementCleaner = () => {
               isSelected && styles.avatarSelected,
             ]}
           >
-            <AppText
-              variant="bodyMedium"
-              color={
-                isSelected
-                  ? theme.brand.primary
-                  : theme.text.secondary
-              }
-              style={styles.avatarText}
-            >
-              {getInitials(item)}
-            </AppText>
+            {avatar ? (
+              <Image
+                source={{ uri: avatar }}
+                style={styles.avatarImage}
+                resizeMode="cover"
+              />
+            ) : (
+              <AppText
+                variant="bodyMedium"
+                color={
+                  isSelected
+                    ? theme.brand.primary
+                    : theme.text.secondary
+                }
+                style={styles.avatarText}
+              >
+                {getInitials(item)}
+              </AppText>
+            )}
           </View>
+
+          
 
           <View style={styles.cleanerInfo}>
             <AppText
@@ -1356,8 +1411,8 @@ const ReplacementCleaner = () => {
                 ? `${item.distance} mi away`
                 : 'Available cleaner'}
             </AppText>
-
-            {item?.rating != null && (
+            
+            {totalRatings > 0 ? (
               <View style={styles.ratingRow}>
                 <MaterialCommunityIcons
                   name="star"
@@ -1370,7 +1425,31 @@ const ReplacementCleaner = () => {
                   color={theme.text.secondary}
                   style={styles.rating}
                 >
-                  {item.rating}
+                  {averageRating.toFixed(1)}
+                </AppText>
+
+                <AppText
+                  variant="caption"
+                  color={theme.text.secondary}
+                  style={styles.reviewCount}
+                >
+                  ({totalRatings} {totalRatings === 1 ? 'review' : 'reviews'})
+                </AppText>
+              </View>
+            ) : (
+              <View style={styles.ratingRow}>
+                <MaterialCommunityIcons
+                  name="star-outline"
+                  size={14}
+                  color={theme.text.secondary}
+                />
+
+                <AppText
+                  variant="caption"
+                  color={theme.text.secondary}
+                  style={styles.rating}
+                >
+                  New cleaner · No reviews yet
                 </AppText>
               </View>
             )}
@@ -2170,7 +2249,9 @@ const createStyles = (theme) =>
       justifyContent: 'center',
       alignItems: 'center',
     },
-
+    reviewCount: {
+      marginLeft: 5,
+    },
     avatarSelected: {
       backgroundColor: theme.brand.primaryLight,
     },
@@ -2201,6 +2282,10 @@ const createStyles = (theme) =>
 
     rating: {
       marginLeft: 3,
+    },
+
+    reviewCount: {
+      marginLeft: 5,
     },
 
     alreadyAssignedInfo: {
@@ -2249,6 +2334,11 @@ const createStyles = (theme) =>
     footer: {
       paddingHorizontal: 16,
       marginTop: 10,
+    },
+    avatarImage: {
+      width: '100%',
+      height: '100%',
+      borderRadius: 15,
     },
 
     sendButton: {
@@ -2302,6 +2392,7 @@ const createStyles = (theme) =>
       marginTop: 18,
       borderColor: theme.border.strong,
     },
+    
   });
 
 export default ReplacementCleaner;

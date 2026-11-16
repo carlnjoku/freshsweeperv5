@@ -370,7 +370,7 @@ export default function Bookings({ navigation }) {
   
       console.log(
         '[REPLACEMENT FETCH] Final workflow map:',
-        JSON.stringify(workflowMap, null, 2)
+       
       );
   
       setReplacementWorkflows(workflowMap);

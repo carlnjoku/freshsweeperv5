@@ -939,6 +939,9 @@ import AboutMeDisplay from './AboutMeDisplay';
 import { tSafe } from '../../utils/tSafe';
 import { useTheme } from '../../theme';
 import AppText from '../../ui/AppText';
+import CleanerServiceArea from './AccountVerification/CleanerServiceArea';
+// import ServiceAreasDisplay from './ServiceAreasDisplay';
+import ServiceAreasDisplay from './ServiceAreaDisplay';
 
 export default function Profile() {
   const { theme, isDark } = useTheme();
@@ -973,6 +976,9 @@ export default function Profile() {
   const [bookedSchedules, setBookedSchedules] = useState([]);
 
   const [deleting, setDeleting] = useState(false);
+
+  const [openServiceAreaModal, setOpenServiceAreaModal] = useState(false);
+  const [serviceAreas, setServiceAreas] = useState([]);
 
   // Penalty and performance state
   const [penaltyImpacts, setPenaltyImpacts] = useState({
@@ -1028,6 +1034,14 @@ export default function Profile() {
             res.effective_penalty_impacts.score_penalty || 0,
         });
       }
+
+      const savedServiceAreas = Array.isArray(res.service_areas)
+        ? res.service_areas
+        : res.service_area
+          ? [res.service_area]
+          : [];
+
+      setServiceAreas(savedServiceAreas);
 
       if (res.calculated_performance) {
         setCalculatedPerformance(res.calculated_performance);
@@ -1546,7 +1560,10 @@ export default function Profile() {
             contact={contact}
             handleOpenContact={handleOpenContact}
           />
-
+          <ServiceAreasDisplay
+            serviceAreas={serviceAreas}
+            onEdit={() => setOpenServiceAreaModal(true)}
+          />
           <AboutMeDisplay
             mode="edit"
             aboutme={aboutme}
@@ -1648,6 +1665,24 @@ export default function Profile() {
           aboutme={aboutme}
           update_aboutme={handleUpdateAbout}
           close_modal={handleCloseAboutMe}
+        />
+      </Modal>
+
+      {/* Cleaner Service Area Modal */}
+      <Modal
+        visible={openServiceAreaModal}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => {
+          setOpenServiceAreaModal(false);
+          fetchUser();
+        }}
+      >
+        <CleanerServiceArea
+          onClose={() => {
+            setOpenServiceAreaModal(false);
+            fetchUser();
+          }}
         />
       </Modal>
     </SafeAreaView>
@@ -1950,5 +1985,117 @@ const createStyles = (theme) =>
       fontSize: 16,
       fontWeight: '600',
       letterSpacing: 0.5,
+    },
+
+    serviceAreaCard: {
+      backgroundColor: theme.card.background,
+      borderRadius: 16,
+      padding: 18,
+      marginTop: 16,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: theme.card.border,
+      elevation: 2,
+    },
+    
+    serviceAreaHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 18,
+    },
+    
+    serviceAreaIcon: {
+      width: 42,
+      height: 42,
+      borderRadius: 13,
+      backgroundColor: theme.brand.primary + '15',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 12,
+    },
+    
+    serviceAreaHeading: {
+      flex: 1,
+    },
+    
+    serviceAreaTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: theme.text.primary,
+    },
+    
+    serviceAreaSubtitle: {
+      fontSize: 12,
+      color: theme.text.secondary,
+      marginTop: 4,
+    },
+    
+    serviceAreaStats: {
+      flexDirection: 'row',
+      justifyContent: 'space-around',
+      paddingVertical: 14,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: theme.card.border,
+    },
+    
+    serviceAreaCount: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: theme.text.primary,
+      textAlign: 'center',
+    },
+    
+    serviceAreaLabel: {
+      fontSize: 12,
+      color: theme.text.secondary,
+      marginTop: 4,
+    },
+    
+    serviceAreaList: {
+      marginTop: 12,
+    },
+    
+    serviceAreaItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.card.border,
+    },
+    
+    serviceAreaCity: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.text.primary,
+    },
+    
+    serviceAreaRadius: {
+      fontSize: 12,
+      color: theme.text.secondary,
+      marginTop: 4,
+    },
+    
+    serviceAreaStatus: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 20,
+    },
+    
+    editServiceAreaButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.brand.primary,
+      borderRadius: 12,
+      paddingVertical: 13,
+      marginTop: 16,
+      gap: 9,
+    },
+    
+    editServiceAreaButtonText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.button.primaryText,
     },
   });

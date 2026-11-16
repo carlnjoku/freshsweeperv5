@@ -3,8 +3,8 @@ import axios from 'axios';
 import { getAccessToken, getRefreshToken, setTokens, clearTokens } from '../../utils/tokenManager';
 
 
-// const API_BASE = 'https://www.freshsweeper.com';
-const API_BASE = 'http://localhost:8000';
+const API_BASE = 'https://www.freshsweeper.com';
+// const API_BASE = 'http://localhost:8000';
 
 let isRefreshing = false;
 let failedQueue = [];
@@ -29,7 +29,7 @@ api.interceptors.request.use(async (config) => {
     console.log('🔑 Token from storage:', token ? `${token.substring(0, 20)}...` : 'null');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
-      console.log('✅ Header set:', config.headers.Authorization);
+      // console.log('✅ Header set:', config.headers.Authorization);
     } else {
       console.warn('⚠️ No token found');
     }

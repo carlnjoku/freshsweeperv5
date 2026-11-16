@@ -24,6 +24,12 @@ export const setChatAuthToken = (token) => {
 
 export const getConversations = async (currentUserId, lang = 'en') => {
     const response = await api.get(`/api/conversations/get_messages?debug_user_id=${currentUserId}&lang=${lang}`);
+
+    console.log(
+
+      'CHAT CONVERSATIONS RESPONSE:',
+
+  );
   return response.data;
 };
 
@@ -141,10 +147,49 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // };
 
 
+// export const updateUserLanguage = async (userId, language) => {
+//   const response = await api.post('/api/users/update_language', 
+//     { language },
+//     { params: { user_id: userId } }
+//   );
+//   return response.data;
+// };
+
+
 export const updateUserLanguage = async (userId, language) => {
-  const response = await api.post('/api/users/update_language', 
+  const response = await api.post(
+    '/api/users/update_language',
     { language },
     { params: { user_id: userId } }
   );
+
+  console.log(response.data)
+
   return response.data;
 };
+
+
+
+// export const updateUserLanguage = async (userId, language) => {
+//   try {
+//     console.log('Updating language:', { userId, language });
+
+//     const response = await api.post(
+//       '/api/users/update_language',
+//       { language },
+//       { params: { user_id: userId } }
+//     );
+
+//     console.log('Language update response:', response.data);
+
+//     return response.data;
+//   } catch (error) {
+//     console.error(
+//       'Language update failed:',
+//       error.response?.status,
+//       error.response?.data || error.message
+//     );
+
+//     throw error;
+//   }
+// };

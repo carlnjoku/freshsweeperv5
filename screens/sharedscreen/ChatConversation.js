@@ -977,6 +977,8 @@ import {
   uploadChatImage,
 } from '../../services/connection/chatApi';
 
+
+
 import { LanguageContext } from '../../context/LanguageContext';
 import { useTheme } from '../../theme';
 
@@ -1200,63 +1202,241 @@ export default function ChatConversation({
   // NAVIGATION HEADER
   // ---------------------------------------------------------------------------
 
-  useLayoutEffect(() => {
+  // useLayoutEffect(() => {
+  //   navigation.setOptions({
+  //     headerTitle: 'Chat',
+  //     headerStyle: {
+  //       backgroundColor: theme.hero.background,
+  //     },
+  //     headerTintColor: theme.hero.foreground,
+  //   });
+  // }, [
+  //   navigation,
+  //   theme,
+  // ]);
+
+  // ---------------------------------------------------------------------------
+// CUSTOM CHAT HEADER
+// ---------------------------------------------------------------------------
+
+const getRecipientName = () => {
+  const recipient = conversation?.otherUser;
+
+  if (!recipient) return 'User';
+
+  const firstname = recipient.firstname || '';
+  const lastname = recipient.lastname || '';
+
+  const fullName = `${firstname} ${lastname}`.trim();
+
+  return (
+    fullName ||
+    recipient.name ||
+    'User'
+  );
+};
+
+const getRecipientInitials = () => {
+  const recipient = conversation?.otherUser;
+
+  if (!recipient) return 'U';
+
+  const firstname = recipient.firstname || '';
+  const lastname = recipient.lastname || '';
+
+  if (firstname || lastname) {
+    return (
+      `${firstname.charAt(0)}${lastname.charAt(0)}`
+        .toUpperCase() || 'U'
+    );
+  }
+
+  const name = recipient.name || 'User';
+
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(part => part.charAt(0))
+    .join('')
+    .toUpperCase();
+};
+
+
+
+const getScheduleHeaderDetails = () => {
+  const schedule = conversation?.schedule?.schedule;
+
+  if (!schedule) {
+    return {
+      date: '',
+      time: '',
+      property: '',
+      address: '',
+    };
+  }
+
+  const cleaningDate = schedule.cleaning_date;
+  const startTime = schedule.cleaning_time;
+  const endTime = schedule.cleaning_end_time;
+
+  // FORMAT CLEANING DATE
+  const date = cleaningDate
+    ? moment(cleaningDate, 'YYYY-MM-DD', true).isValid()
+      ? moment(cleaningDate, 'YYYY-MM-DD').format('ddd, MMM D')
+      : cleaningDate
+    : '';
+
+  // FORMAT CLEANING TIME
+  const formatTime = (time) => {
+    if (!time) return '';
+
+    const parsed = moment(time, ['HH:mm:ss', 'HH:mm'], true);
+
+    return parsed.isValid()
+      ? parsed.format('h:mm A')
+      : time;
+  };
+
+  const formattedStart = formatTime(startTime);
+  const formattedEnd = formatTime(endTime);
+
+  return {
+    date,
+    time:
+      formattedStart && formattedEnd
+        ? `${formattedStart} - ${formattedEnd}`
+        : formattedStart || formattedEnd,
+    property: schedule.apartment_name || '',
+    address: schedule.address || '',
+  };
+};
+
+
+useLayoutEffect(() => {
+  const recipient = conversation?.otherUser;
+
+  if (!recipient) {
     navigation.setOptions({
       headerTitle: 'Chat',
-      headerStyle: {
-        backgroundColor: theme.hero.background,
-      },
-      headerTintColor: theme.hero.foreground,
     });
-  }, [
-    navigation,
-    theme,
-  ]);
 
-  useEffect(() => {
-    if (!conversation) {
-      return;
-    }
+    return;
+  }
 
-    navigation.setOptions({
-      headerTitle: () => (
+  const scheduleDetails = getScheduleHeaderDetails();
+
+
+  navigation.setOptions({
+
+    headerTitleAlign: 'left',
+    headerTitleContainerStyle: {
+      flex: 1,
+      width: '100%',
+    },
+    headerTitleStyle: {
+      flex: 1,
+    },
+    headerBackTitleVisible: false,
+
+    headerTitle: () => {
+      const avatar = recipient.avatar;
+
+      return (
         <View style={styles.headerTitleContainer}>
-          <Image
-            source={{
-              uri:
-                conversation.otherUser?.avatar ||
-                'https://via.placeholder.com/40',
-            }}
-            style={styles.headerAvatar}
-          />
 
+          {/* RECIPIENT AVATAR */}
+          {avatar ? (
+            <Image
+              source={{ uri: avatar }}
+              style={styles.headerAvatar}
+            />
+          ) : (
+            <View style={styles.headerInitialsAvatar}>
+              <Text style={styles.headerInitialsText}>
+                {getRecipientInitials()}
+              </Text>
+            </View>
+          )}
+
+          {/* HEADER INFORMATION */}
           <View style={styles.headerTitleTextContainer}>
+
+            {/* RECIPIENT NAME */}
             <Text
               style={styles.headerName}
               numberOfLines={1}
             >
-              {conversation.otherUser?.firstname ||
-                'User'}
+              {getRecipientName()}
             </Text>
 
-            <Text
-              style={styles.headerProperty}
-              numberOfLines={1}
-            >
-              {conversation.schedule
-                ?.apartment_name ||
-                conversation.property_name ||
-                'Property'}
-            </Text>
+            {/* CLEANING DATE AND TIME */}
+            <View style={styles.headerScheduleRow}>
+              {!!scheduleDetails.date && (
+                <Text
+                  style={styles.headerScheduleText}
+                  numberOfLines={1}
+                >
+                  {scheduleDetails.date}
+                </Text>
+              )}
+
+              {!!scheduleDetails.time && (
+                <>
+                  {!!scheduleDetails.date && (
+                    <Text style={styles.headerSeparator}>
+                      ·
+                    </Text>
+                  )}
+
+                  <Text
+                    style={styles.headerScheduleText}
+                    numberOfLines={1}
+                  >
+                    {scheduleDetails.time}
+                  </Text>
+                </>
+              )}
+            </View>
+
+            {/* APARTMENT AND ADDRESS */}
+            <View style={styles.headerPropertyRow}>
+              <Ionicons
+                name="location-outline"
+                size={12}
+                color={theme.hero.foreground}
+              />
+
+              <Text
+                style={styles.headerProperty}
+                numberOfLines={1}
+              >
+                {scheduleDetails.property}
+                {scheduleDetails.address
+                  ? ` · ${scheduleDetails.address}`
+                  : ''}
+              </Text>
+            </View>
+
           </View>
         </View>
-      ),
-    });
-  }, [
-    conversation,
-    navigation,
-    styles,
-  ]);
+      );
+    },
+
+    headerStyle: {
+      backgroundColor: theme.hero.background,
+    },
+
+    headerTintColor: theme.hero.foreground,
+  });
+}, [
+  conversation,
+  navigation,
+  theme,
+  styles,
+]);
+
+  
 
   // ---------------------------------------------------------------------------
   // TYPING EVENTS
@@ -3530,38 +3710,99 @@ const createStyles = (theme) =>
     },
 
     // -------------------------------------------------------------------------
-    // HEADER
+    // CUSTOM CHAT HEADER
     // -------------------------------------------------------------------------
 
     headerTitleContainer: {
       flexDirection: 'row',
       alignItems: 'center',
-      maxWidth: 260,
+      flex: 1,
+      width: '100%',
+      minWidth: 0,
+    },
+
+    
+    headerTitleTextContainer: {
+      flex: 1,
+      marginLeft: 10,
+      minWidth: 0,
+      justifyContent: 'center',
+      paddingVertical: 4,
     },
 
     headerAvatar: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor:
-        theme.surface.elevated,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: theme.surface.elevated,
+      marginBottom:8
+    },
+
+    headerInitialsAvatar: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: theme.brand.primary,
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderWidth: 2,
+      borderColor: theme.hero.foreground,
+    },
+
+    headerInitialsText: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: theme.text.inverse,
+      letterSpacing: 0.5,
     },
 
     headerTitleTextContainer: {
-      marginLeft: 10,
       flex: 1,
+      minWidth: 0,
+      marginLeft: 10,
+      justifyContent: 'center',
     },
+    
 
     headerName: {
-      fontWeight: '700',
-      fontSize: 17,
-      color: theme.text.primary,
+      fontWeight: '800',
+      fontSize: 15,
+      color: theme.hero.foreground,
+      marginBottom: 3,
+    },
+
+    headerScheduleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'nowrap',
+    },
+
+    headerScheduleText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.hero.foreground,
+    },
+
+    headerSeparator: {
+      marginHorizontal: 5,
+      fontSize: 12,
+      color: theme.hero.foreground,
+      opacity: 0.7,
+    },
+
+    headerPropertyRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 3,
+      minWidth: 0,paddingBottom: 6,
     },
 
     headerProperty: {
-      fontSize: 12,
-      color: theme.text.secondary,
-      marginTop: 1,
+      flex: 1,
+      fontSize: 11,
+      fontWeight: '500',
+      color: theme.hero.foreground,
+      marginLeft: 3,
     },
 
     // -------------------------------------------------------------------------

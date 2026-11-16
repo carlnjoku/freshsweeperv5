@@ -29,8 +29,8 @@
       <dict>
         <key>CFBundleURLSchemes</key>
         <array>
-          <string>com.flavoursoft.freshsweeperv5</string>
-          <string>com.flavoursoft.freshsweeperv5</string>
+          <string>com.nexalura.freshsweeper</string>
+          <string>com.nexalura.freshsweeper</string>
         </array>
       </dict>
     </array>

@@ -14,6 +14,7 @@ import {
   RefreshControl,
   TouchableOpacity,
   StatusBar,
+  Image
 } from 'react-native';
 
 import {
@@ -41,6 +42,7 @@ import { useTheme } from '../../theme';
 import AppText from '../../ui/AppText';
 import AppCard from '../../ui/AppCard';
 import AppButton from '../../ui/AppButton';
+import CustomCheckbox from '../../components/shared/CustomCheckbox';
 
 // =========================================================
 // Helpers
@@ -147,6 +149,16 @@ const ReplacementRequestStatus = () => {
     scheduleId,
     requestId,
   } = route.params || {};
+
+  const getCleanerAvatar = (cleaner) =>
+  cleaner?.profileImage ||
+  cleaner?.profile_image ||
+  cleaner?.profilePicture ||
+  cleaner?.profile_picture ||
+  cleaner?.avatar ||
+  cleaner?.imageUrl ||
+  cleaner?.photo ||
+  null;
 
   // -------------------------------------------------------
   // State
@@ -549,24 +561,34 @@ const ReplacementRequestStatus = () => {
         >
           {/* Avatar */}
 
-          <View
-            style={[
-              styles.avatar,
-              {
-                backgroundColor: theme.surface.selected,
-              },
-            ]}
-          >
-            <AppText
-              variant="subtitle"
-              style={{ color: theme.text.secondary }}
+          {/* Avatar */}
+
+            <View
+              style={[
+                styles.avatar,
+                {
+                  backgroundColor: theme.surface.selected,
+                },
+              ]}
             >
-              {getInitials(
-                item.firstname,
-                item.lastname
+              {getCleanerAvatar(item) ? (
+                <Image
+                  source={{ uri: getCleanerAvatar(item) }}
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <AppText
+                  variant="subtitle"
+                  style={{ color: theme.text.secondary }}
+                >
+                  {getInitials(
+                    item.firstname,
+                    item.lastname
+                  )}
+                </AppText>
               )}
-            </AppText>
-          </View>
+            </View>
 
           {/* Cleaner information */}
 
@@ -635,12 +657,23 @@ const ReplacementRequestStatus = () => {
 
           {/* Selection */}
 
-          {isAccepted && (
+          {/* {isAccepted && (
             <Checkbox
               status={isSelected ? 'checked' : 'unchecked'}
               onPress={() => handleSelectCleaner(item)}
               color={theme.brand.primary}
               uncheckedColor={theme.icon.muted}
+            />
+          )} */}
+
+          {isAccepted && (
+            <CustomCheckbox
+              checked={isSelected}
+              onPress={() => handleSelectCleaner(item)}
+              color={theme.brand.primary}
+              uncheckedColor={theme.icon.muted}
+              checkboxSize={18}
+              disabled={false}
             />
           )}
         </AppCard>
@@ -1516,6 +1549,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 15,
+  },
+  
   avatar: {
     width: 48,
     height: 48,

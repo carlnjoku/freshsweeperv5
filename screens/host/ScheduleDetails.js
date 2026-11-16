@@ -47,6 +47,8 @@ import ProjectTimelineBar from '../../components/shared/ProjectTimeLine';
 import CancelScheduleModal from '../../components/shared/CancelScheduleModal';
 import CleaningScheduleCard from '../../components/host/CleaningScheduleCard';
 
+import { getConversations} from '../../services/connection/chatApi';
+
 import { tSafe } from '../../utils/tSafe';
 
 /* -------------------------------------------------------------------------- */
@@ -62,9 +64,7 @@ export default function ScheduleDetails({
     const { item, scheduleId } = route.params || {};
 
     const {
-        fbaseUser,
-        setTotalUnreadCount,
-        friendsWithLastMessagesUnread = [],
+        currentUserId,
     } = useContext(AuthContext);
 
     const { width } = useWindowDimensions();
@@ -228,76 +228,76 @@ export default function ScheduleDetails({
     /* CHAT / SELECTED CLEANER                                                 */
     /* ---------------------------------------------------------------------- */
 
-    const selectedChatCleaner = useMemo(() => {
-        if (!Array.isArray(assignedTo)) {
-            return null;
-        }
+    // const selectedChatCleaner = useMemo(() => {
+    //     if (!Array.isArray(assignedTo)) {
+    //         return null;
+    //     }
 
-        const activeCleaner = assignedTo.find(
-            cleaner => !isCleanerCancelled(cleaner)
-        );
+    //     const activeCleaner = assignedTo.find(
+    //         cleaner => !isCleanerCancelled(cleaner)
+    //     );
 
-        return activeCleaner || assignedTo[0] || null;
-    }, [assignedTo]);
+    //     return activeCleaner || assignedTo[0] || null;
+    // }, [assignedTo]);
 
-    const selectedFriend = useMemo(() => {
-        if (
-            !selectedChatCleaner?.cleanerId ||
-            !Array.isArray(friendsWithLastMessagesUnread)
-        ) {
-            return null;
-        }
+    // const selectedFriend = useMemo(() => {
+    //     if (
+    //         !selectedChatCleaner?.cleanerId ||
+    //         !Array.isArray(friendsWithLastMessagesUnread)
+    //     ) {
+    //         return null;
+    //     }
 
-        return friendsWithLastMessagesUnread.find(
-            friend =>
-                String(friend.userId) ===
-                    String(selectedChatCleaner.cleanerId) &&
-                String(friend.scheduleId) ===
-                    String(scheduleId)
-        ) || null;
-    }, [
-        selectedChatCleaner,
-        friendsWithLastMessagesUnread,
-        scheduleId,
-    ]);
+    //     return friendsWithLastMessagesUnread.find(
+    //         friend =>
+    //             String(friend.userId) ===
+    //                 String(selectedChatCleaner.cleanerId) &&
+    //             String(friend.scheduleId) ===
+    //                 String(scheduleId)
+    //     ) || null;
+    // }, [
+    //     selectedChatCleaner,
+    //     friendsWithLastMessagesUnread,
+    //     scheduleId,
+    // ]);
 
-    const selectedUser = useMemo(() => {
-        if (!selectedChatCleaner) {
-            return null;
-        }
+    // const selectedUser = useMemo(() => {
+    //     if (!selectedChatCleaner) {
+    //         return null;
+    //     }
 
-        return {
-            userId: selectedChatCleaner.cleanerId,
-            firstname: selectedChatCleaner.firstname,
-            lastname: selectedChatCleaner.lastname,
-            avatar: selectedChatCleaner.avatar,
-            chatroomId: selectedFriend?.chatroomId,
-        };
-    }, [
-        selectedChatCleaner,
-        selectedFriend,
-    ]);
+    //     return {
+    //         userId: selectedChatCleaner.cleanerId,
+    //         firstname: selectedChatCleaner.firstname,
+    //         lastname: selectedChatCleaner.lastname,
+    //         avatar: selectedChatCleaner.avatar,
+    //         chatroomId: selectedFriend?.chatroomId,
+    //     };
+    // }, [
+    //     selectedChatCleaner,
+    //     selectedFriend,
+    // ]);
 
-    const friendIndex = useMemo(() => {
-        if (
-            !selectedChatCleaner?.cleanerId ||
-            !Array.isArray(friendsWithLastMessagesUnread)
-        ) {
-            return -1;
-        }
+    // const friendIndex = useMemo(() => {
+    //     if (
+    //         !selectedChatCleaner?.cleanerId ||
+    //         !Array.isArray(friendsWithLastMessagesUnread)
+    //     ) {
+    //         return -1;
+    //     }
 
-        return friendsWithLastMessagesUnread.findIndex(
-            friend =>
-                String(friend.userId) ===
-                    String(selectedChatCleaner.cleanerId) &&
-                String(friend.scheduleId) ===
-                    String(scheduleId)
-        );
-    }, [
-        selectedChatCleaner,
-        friendsWithLastMessagesUnread,
-        scheduleId,
-    ]);
+    //     return friendsWithLastMessagesUnread.findIndex(
+    //         friend =>
+    //             String(friend.userId) ===
+    //                 String(selectedChatCleaner.cleanerId) &&
+    //             String(friend.scheduleId) ===
+    //                 String(scheduleId)
+    //     );
+    // }, [
+    //     selectedChatCleaner,
+    //     friendsWithLastMessagesUnread,
+    //     scheduleId,
+    // ]);
 
     /* ---------------------------------------------------------------------- */
     /* TOTAL AMOUNT                                                            */
@@ -525,169 +525,47 @@ export default function ScheduleDetails({
         }
     }, [fetchSchedule]);
 
+
+    /* -------------------------------------------------------------------------- */
+/* TIMELINE ACTION HANDLERS                                                   */
+/* -------------------------------------------------------------------------- */
+
+const handleReviewCleaning = () => {
+    if (!schedule) {
+        return;
+    }
+
+    Alert.alert(
+        'Review Cleaning',
+        'The cleaning review workflow has not been connected to this screen yet.'
+    );
+};
+
+const handleContactCleaner = () => {
+    const activeCleaner = Array.isArray(assignedTo)
+        ? assignedTo.find(
+            cleaner =>
+                cleaner?.cleanerId &&
+                !isCleanerCancelled(cleaner)
+        )
+        : null;
+
+    if (!activeCleaner) {
+        Alert.alert(
+            'Cleaner Unavailable',
+            'There is no active cleaner assigned to this schedule.'
+        );
+        return;
+    }
+
+    openExisitingConversation(activeCleaner.cleanerId);
+};
+
     /* ---------------------------------------------------------------------- */
     /* HOST CANCELLATION HANDLER                                               */
     /* ---------------------------------------------------------------------- */
 
-    // const handleCancelBooking = async (cancellationData) => {
-    //     if (!schedule) {
-    //         return;
-    //     }
-
-    //     setCancellationLoading(true);
-
-    //     console.log(
-    //         'HOST CANCELLATION REQUEST:',
-    //         {
-    //             scheduleId,
-    //             cancellationData,
-    //         }
-    //     );
-
-    //     try {
-    //         const response = await userService.cancelSchedule(
-    //             scheduleId,
-    //             cancellationData
-    //         );
-
-    //         console.log(
-    //             'HOST CANCELLATION RESPONSE:',
-    //             response
-    //         );
-
-    //         if (!response?.success) {
-    //             throw new Error(
-    //                 response?.message ||
-    //                 tSafe(
-    //                     'failed_cancel_booking',
-    //                     'Failed to cancel booking'
-    //                 )
-    //             );
-    //         }
-
-    //         // Financial calculations remain backend-authoritative.
-    //         const cancellation = response?.cancellation || {};
-
-    //         if (
-    //             cancellationData.cancellationType === 'partial'
-    //         ) {
-    //             const cleanerName = targetCleaner
-    //                 ? `${targetCleaner.firstname || ''} ${targetCleaner.lastname || ''}`.trim()
-    //                 : tSafe('cleaner', 'Cleaner');
-
-    //             Alert.alert(
-    //                 tSafe(
-    //                     'cleaner_removed_title',
-    //                     'Cleaner Removed'
-    //                 ),
-
-    //                 tSafe(
-    //                     'cleaner_removed_message',
-    //                     '{name} has been removed from this booking.',
-    //                     {
-    //                         name: cleanerName || tSafe(
-    //                             'cleaner',
-    //                             'Cleaner'
-    //                         ),
-    //                     }
-    //                 ),
-
-    //                 [
-    //                     {
-    //                         text: tSafe('ok', 'OK'),
-
-    //                         onPress: async () => {
-    //                             setCancelModalVisible(false);
-    //                             setTargetCleaner(null);
-    //                             setCancellationType('full');
-
-    //                             await fetchSchedule();
-    //                         },
-    //                     },
-    //                 ]
-    //             );
-
-    //             return;
-    //         }
-
-    //         const refundAmount = Number(
-    //             cancellation?.refund ??
-    //             cancellation?.refundAmount ??
-    //             0
-    //         );
-
-    //         const feeAmount = Number(
-    //             cancellation?.fee ??
-    //             cancellation?.cancellationFee ??
-    //             0
-    //         );
-
-    //         let message = tSafe(
-    //             'booking_cancelled_message',
-    //             'Your booking has been cancelled.'
-    //         );
-
-    //         if (refundAmount > 0) {
-    //             message += `\n\n${tSafe(
-    //                 'refund_amount',
-    //                 'Refund/Credit: $${amount}',
-    //                 {
-    //                     amount: refundAmount.toFixed(2),
-    //                 }
-    //             )}`;
-    //         }
-
-    //         if (feeAmount > 0) {
-    //             message += `\n${tSafe(
-    //                 'cancellation_fee',
-    //                 'Cancellation fee: $${amount}',
-    //                 {
-    //                     amount: feeAmount.toFixed(2),
-    //                 }
-    //             )}`;
-    //         }
-
-    //         Alert.alert(
-    //             tSafe(
-    //                 'booking_cancelled_title',
-    //                 'Booking Cancelled'
-    //             ),
-
-    //             message,
-
-    //             [
-    //                 {
-    //                     text: tSafe('ok', 'OK'),
-
-    //                     onPress: async () => {
-    //                         setCancelModalVisible(false);
-    //                         setTargetCleaner(null);
-    //                         setCancellationType('full');
-
-    //                         await fetchSchedule();
-    //                     },
-    //                 },
-    //             ]
-    //         );
-    //     } catch (error) {
-    //         console.error(
-    //             'Cancellation error:',
-    //             error
-    //         );
-
-    //         Alert.alert(
-    //             tSafe('error_title', 'Error'),
-
-    //             error?.message ||
-    //             tSafe(
-    //                 'failed_cancel_booking_retry',
-    //                 'Failed to cancel booking. Please try again.'
-    //             )
-    //         );
-    //     } finally {
-    //         setCancellationLoading(false);
-    //     }
-    // };
+    
 
     const handleCancelBooking = async (cancellationData) => {
         if (!schedule) {
@@ -744,10 +622,18 @@ export default function ScheduleDetails({
                 );
             } else {
                 // Preserve the existing full schedule cancellation flow.
-                response = await userService.cancelSchedule(
+                // Host cancels the entire schedule.
+                response = await userService.cancelFullSchedule(
                     scheduleId,
-                    cancellationData
+                    {
+                        reason: cancellationData?.reason || 'Host cancelled the schedule',
+                        additionalNotes: cancellationData?.additionalNotes || '',
+                    }
                 );
+                // response = await userService.cancelSchedule(
+                //     scheduleId,
+                //     cancellationData
+                // );
             }
     
             console.log(
@@ -929,24 +815,176 @@ export default function ScheduleDetails({
         }
     };
 
-    /* ---------------------------------------------------------------------- */
-    /* CHAT                                                                    */
-    /* ---------------------------------------------------------------------- */
 
-    const openExisitingConversation = () => {
-        if (
-            selectedUser &&
-            fbaseUser &&
-            schedule
-        ) {
+    /* -------------------------------------------------------------------------- */
+    /* CHAT                                                                        */
+    /* -------------------------------------------------------------------------- */
+
+    const openExisitingConversation = async (cleanerId) => {
+        try {
+            if (!currentUserId || !cleanerId || !schedule) {
+                Alert.alert(
+                    'Chat Unavailable',
+                    'Unable to identify this conversation.'
+                );
+                return;
+            }
+
+            // Fetch conversations using the same API as the Messages screen.
+            const conversations = await getConversations(currentUserId);
+
+            if (!Array.isArray(conversations)) {
+                throw new Error('Invalid conversations response.');
+            }
+
+            // Schedule details returned by getScheduleById().
+            const currentSchedule = schedule?.schedule || {};
+
+            const currentScheduleId = String(
+                schedule?._id || scheduleId || ''
+            );
+
+            // Normalize schedule data returned by the conversation API.
+            const getConversationSchedule = (conversation) => {
+                const conversationSchedule = conversation?.schedule;
+
+                return (
+                    conversationSchedule?.schedule ||
+                    conversationSchedule ||
+                    {}
+                );
+            };
+
+            const normalize = (value) =>
+                String(value ?? '').trim().toLowerCase();
+
+            // Find the conversation belonging to this cleaner
+            // and this particular cleaning schedule.
+            const matchedConversation = conversations.find(
+                (conversation) => {
+                    const otherUser = conversation?.otherUser || {};
+
+                    const conversationCleanerId =
+                        otherUser.id ||
+                        otherUser._id ||
+                        otherUser.userId ||
+                        otherUser.uid;
+
+                    if (
+                        String(conversationCleanerId || '') !==
+                        String(cleanerId)
+                    ) {
+                        return false;
+                    }
+
+                    const conversationSchedule =
+                        getConversationSchedule(conversation);
+
+                    // If the response happens to contain a schedule ID,
+                    // use it as the strongest identifier.
+                    const conversationScheduleId =
+                        conversation.scheduleId ||
+                        conversationSchedule.scheduleId ||
+                        conversationSchedule._id;
+
+                    if (conversationScheduleId) {
+                        return (
+                            String(conversationScheduleId) ===
+                            currentScheduleId
+                        );
+                    }
+
+                    /*
+                    * The current backend response does not include
+                    * scheduleId at the conversation's top level.
+                    *
+                    * Therefore, compare the schedule details already
+                    * returned by the existing endpoint.
+                    */
+
+                    const sameDate =
+                        normalize(conversationSchedule.cleaning_date) ===
+                        normalize(currentSchedule.cleaning_date);
+
+                    const sameTime =
+                        normalize(conversationSchedule.cleaning_time) ===
+                        normalize(currentSchedule.cleaning_time);
+
+                    const currentApartmentId =
+                        currentSchedule.aptId ||
+                        currentSchedule.apartmentId;
+
+                    const conversationApartmentId =
+                        conversationSchedule.aptId ||
+                        conversationSchedule.apartmentId;
+
+                    let sameApartment = false;
+
+                    if (
+                        currentApartmentId &&
+                        conversationApartmentId
+                    ) {
+                        sameApartment =
+                            String(currentApartmentId) ===
+                            String(conversationApartmentId);
+                    } else {
+                        const currentApartment =
+                            normalize(currentSchedule.apartment_name);
+
+                        const conversationApartment =
+                            normalize(conversationSchedule.apartment_name);
+
+                        const currentAddress =
+                            normalize(currentSchedule.address);
+
+                        const conversationAddress =
+                            normalize(conversationSchedule.address);
+
+                        sameApartment =
+                            (
+                                currentApartment &&
+                                currentApartment === conversationApartment
+                            ) ||
+                            (
+                                currentAddress &&
+                                currentAddress === conversationAddress
+                            );
+                    }
+
+                    return (
+                        sameDate &&
+                        sameTime &&
+                        sameApartment
+                    );
+                }
+            );
+
+            if (!matchedConversation?.id) {
+                Alert.alert(
+                    'Conversation Not Found',
+                    'There is no existing conversation with this cleaner for this schedule.'
+                );
+
+                return;
+            }
+
+            // Use exactly the same navigation contract as Messages.js.
             navigation.navigate(
                 ROUTES.chat_conversation,
                 {
-                    selectedUser,
-                    fbaseUser,
-                    schedule,
-                    friendIndex,
+                    conversation: matchedConversation,
                 }
+            );
+
+        } catch (error) {
+            console.error(
+                'Open conversation error:',
+                error?.response?.data || error
+            );
+
+            Alert.alert(
+                'Chat Error',
+                'Unable to open this conversation. Please try again.'
             );
         }
     };
@@ -1579,11 +1617,17 @@ export default function ScheduleDetails({
                                         </Text>
                                     </View>
 
-                                    <ProjectTimelineBar
+                                    {/* <ProjectTimelineBar
                                         currentStatus={schedule.status}
                                         scheduledDate={
                                             schedule.schedule?.cleaning_date
                                         }
+                                    /> */}
+
+                                    <ProjectTimelineBar
+                                        schedule={schedule}
+                                        onReviewPress={handleReviewCleaning}
+                                        onContactCleaner={handleContactCleaner}
                                     />
                                 </CustomCard>
                             )}

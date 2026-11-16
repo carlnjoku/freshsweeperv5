@@ -4330,59 +4330,6 @@ export default function InventoryManagement({
   
   });
 
-//   const roomStats = useMemo(() => {
-//     const rooms = propertyInfo?.roomDetails || [];
-
-//     console.log(rooms)
-
-//     return [
-//       {
-//         key: 'Bedroom',
-//         icon: 'bed-king-outline',
-//         count: rooms
-//           .filter((room) => room.type === 'Bedroom')
-//           .reduce(
-//             (total, room) =>
-//               total + Number(room.number || 0),
-//             0
-//           ),
-//       },
-//       {
-//         key: 'Bathroom',
-//         icon: 'shower-head',
-//         count: rooms
-//           .filter((room) => room.type === 'Bathroom')
-//           .reduce(
-//             (total, room) =>
-//               total + Number(room.number || 0),
-//             0
-//           ),
-//       },
-//       {
-//         key: 'Livingroom',
-//         icon: 'sofa-outline',
-//         count: rooms
-//           .filter((room) => room.type === 'Livingroom')
-//           .reduce(
-//             (total, room) =>
-//               total + Number(room.number || 0),
-//             0
-//           ),
-//       },
-//       {
-//         key: 'Kitchen',
-//         icon: 'fridge-outline',
-//         count: rooms
-//           .filter((room) => room.type === 'Kitchen')
-//           .reduce(
-//             (total, room) =>
-//               total + Number(room.number || 0),
-//             0
-//           ),
-//       },
-//     ],
-//     [propertyInfo]
-// });
 
   // ---------------------------------------------------------
   // Render inventory item
@@ -4555,8 +4502,8 @@ export default function InventoryManagement({
   if (loading) {
     return (
       <SafeAreaView
-        style={styles.container}
-        edges={['top', 'left', 'right']}
+        style={styles.safeArea}
+        edges={['top', 'left', 'right', 'bottom']}
       >
         <StatusBar
           barStyle={
@@ -4595,7 +4542,7 @@ export default function InventoryManagement({
   return (
     <SafeAreaView
       style={styles.container}
-      edges={['top', 'left', 'right']}
+      edges={['left', 'right']}
     >
       <StatusBar
         barStyle={

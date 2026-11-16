@@ -158,7 +158,6 @@ const Dashboard = () => {
   const [upcomingSchedules, setUpcomingSchedules] = useState([]);
   const [cleaningRequests, setCleaningRequests] = useState([]);
   const [properties, setProperties] = useState([]);
-  const [clientSecret, setClientSecret] = useState('');
   const [pendingCount, setPendingCount] = useState(0);
   const [selectedFilter, setSelectedFilter] = useState('upcoming');
 
@@ -207,7 +206,7 @@ const Dashboard = () => {
           fetchSchedules(),
           fetchRequests(),
           fetchProperties(),
-          fetchClientSecret(),
+        
         ]);
       } catch (error) {
         console.error('Error fetching data:', error);
@@ -243,14 +242,7 @@ const Dashboard = () => {
     ]).start();
   }, []);
 
-  const fetchClientSecret = async () => {
-    try {
-      const response = await userService.getClientSecret();
-      setClientSecret(response.data.client_secret);
-    } catch (error) {
-      console.error('Error fetching client secret:', error);
-    }
-  };
+
 
   const fetchRequests = async () => {
     const currentTime = moment().format(

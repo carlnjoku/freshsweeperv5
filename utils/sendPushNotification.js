@@ -16,12 +16,11 @@ export  const sendPushNotification = async (expoPushToken, notificationData) => 
     };
 
     console.log("Preparing to send push notification...");
-    console.log(JSON.stringify(expo_pn, null, 2));
+
 
     // Send push notification via user service
     const response = await userService.sendChatMessagePushNotification(expo_pn);
 
-    console.log("Push notification response:", response.data);
     console.log("Push notification sent successfully.");
   } catch (error) {
     console.error("Error sending push notification:", error);

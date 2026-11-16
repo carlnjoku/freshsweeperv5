@@ -1035,6 +1035,7 @@ const parseLocalDate = (dateStr) => {
 };
 
 
+
 export default function Schedules({
   navigation,
 }) {
@@ -1185,7 +1186,43 @@ export default function Schedules({
         const data =
           res.data;
 
-
+          console.log(
+            '========== CLEANER SCHEDULE DEBUG =========='
+          );
+          
+          console.log(
+            'Current cleaner ID:',
+            currentUserId
+          );
+          
+          console.log(
+            'Total schedules returned by API:',
+            data?.length
+          );
+          
+          console.log(
+            'Schedules returned by API:',
+            JSON.stringify(
+              data?.map(schedule => ({
+                _id: schedule._id,
+                status: schedule.status,
+                nestedStatus: schedule.schedule?.status,
+                assignedTo: schedule.assignedTo?.map(assignment => ({
+                  cleanerId: assignment.cleanerId,
+                  status: assignment.status,
+                  last_cancelled_cleaner_id:
+                    assignment.last_cancelled_cleaner_id,
+                })),
+                cleaningDate: schedule.schedule?.cleaning_date,
+              })),
+              null,
+              2
+            )
+          );
+          
+          console.log(
+            '============================================'
+          );
         /*
          * ---------------------------------------------------
          * REQUESTS
@@ -1217,32 +1254,113 @@ export default function Schedules({
 
 
         /*
-         * ---------------------------------------------------
-         * UPCOMING
-         * ---------------------------------------------------
-         */
+        * ---------------------------------------------------
+        * UPCOMING
+        * ---------------------------------------------------
+        */
 
-        const upcomingSchedules =
-          data.filter(
-            (schedule) => {
-              const assignment =
-                schedule.assignedTo?.find(
-                  (c) =>
-                    c.cleanerId ===
-                    currentUserId
-                );
+        // const upcomingSchedules = data.filter((schedule) => {
+        //   const scheduleStatus = String(
+        //     schedule?.status ||
+        //     schedule?.schedule?.status ||
+        //     ''
+        //   ).toLowerCase();
+        
+        //   const cleanerAssignment = schedule.assignedTo?.find(
+        //     (assignment) =>
+        //       String(assignment.cleanerId) === String(currentUserId)
+        //   );
+        
+        //   // The cleaner must have been assigned to this schedule.
+        //   if (!cleanerAssignment) {
+        //     return false;
+        //   }
+        
+        //   // Keep host-cancelled schedules visible in Upcoming.
+        //   const isHostCancelled = [
+        //     'cancelled',
+        //     'canceled',
+        //     'cancelled_by_host',
+        //     'canceled_by_host',
+        //     'host_cancelled',
+        //     'host_canceled',
+        //   ].includes(scheduleStatus);
+        
+        //   if (isHostCancelled) {
+        //     return true;
+        //   }
+        
+        //   const assignmentStatus = String(
+        //     cleanerAssignment.status || ''
+        //   ).toLowerCase();
+        
+        //   // Normal upcoming assignment.
+        //   if (assignmentStatus === 'payment_confirmed') {
+        //     return true;
+        //   }
+        
+        //   // Preserve the existing replacement-pending behavior.
+        //   const releasedAssignment = schedule.assignedTo?.find(
+        //     (assignment) =>
+        //       String(assignment.last_cancelled_cleaner_id) ===
+        //         String(currentUserId) &&
+        //       String(assignment.status || '').toLowerCase() ===
+        //         'replacement_required'
+        //   );
+        
+        //   return Boolean(releasedAssignment);
+        // });
 
-              const status =
-                assignment?.status
-                  ?.toLowerCase();
-
-              return [
-                'payment_confirmed',
-              ].includes(status);
+        const upcomingSchedules = data.filter((schedule) => {
+          const cleanerId = String(currentUserId);
+        
+          const scheduleStatus = String(
+            schedule?.status ||
+            schedule?.schedule?.status ||
+            ''
+          ).toLowerCase();
+        
+          // Full schedule cancellation is a separate scenario.
+          if (scheduleStatus === 'cancelled') {
+            return false;
+          }
+        
+          const replacementAssignment = schedule.assignedTo?.find(
+            (assignment) => {
+              const assignmentStatus = String(
+                assignment?.status || ''
+              ).toLowerCase();
+        
+              return (
+                assignmentStatus === 'replacement_required' &&
+                (
+                  String(assignment?.host_removed_cleaner_id || '') === cleanerId ||
+                  String(assignment?.last_cancelled_cleaner_id || '') === cleanerId
+                )
+              );
             }
           );
-
-
+        
+          // Keep the removed cleaner's schedule visible
+          // while the host is finding a replacement.
+          if (replacementAssignment) {
+            return true;
+          }
+        
+          const activeAssignment = schedule.assignedTo?.find(
+            (assignment) =>
+              String(assignment?.cleanerId || '') === cleanerId
+          );
+        
+          return [
+            'payment_confirmed',
+            'accepted',
+            'scheduled',
+            'assigned',
+          ].includes(
+            String(activeAssignment?.status || '').toLowerCase()
+          );
+        });
         /*
          * ---------------------------------------------------
          * ONGOING
@@ -1337,56 +1455,60 @@ export default function Schedules({
 
         const futureDates =
           data
-            .filter(
-              (schedule) => {
-                const dateStr =
-                  schedule
-                    ?.schedule
-                    ?.cleaning_date;
+            .filter((schedule) => {
+              const dateStr =
+                schedule?.schedule?.cleaning_date;
 
-                const scheduleDate =
-                  parseLocalDate(
-                    dateStr
-                  );
+              const scheduleDate =
+                parseLocalDate(dateStr);
 
-                if (!scheduleDate) {
-                  return false;
-                }
-
-                const assignment =
-                  schedule.assignedTo?.find(
-                    (c) =>
-                      c.cleanerId ===
-                      currentUserId
-                  );
-
-                const status =
-                  assignment?.status
-                    ?.toLowerCase();
-
-                return (
-                  scheduleDate >
-                    today &&
-                  [
-                    'accepted',
-                    'payment_confirmed',
-                    'scheduled',
-                  ].includes(status)
-                );
+              if (!scheduleDate) {
+                return false;
               }
-            )
-            .map(
-              (schedule) =>
-                parseLocalDate(
-                  schedule
-                    .schedule
-                    .cleaning_date
-                ).toDateString()
+
+              const assignment = schedule.assignedTo?.find(
+                (c) =>
+                  String(c.cleanerId) === String(currentUserId)
+              );
+
+              const status =
+                assignment?.status?.toLowerCase();
+
+              // Normal upcoming assignments
+              const isActiveUpcoming = [
+                'accepted',
+                'payment_confirmed',
+                'scheduled',
+                'assigned',
+              ].includes(status);
+
+              // Original cleaner whose assignment was released
+              // because of cancellation and requires replacement.
+              const isReplacementPending =
+                schedule.assignedTo?.some((assignment) => {
+                  return (
+                    assignment.status?.toLowerCase() === 'replacement_required' &&
+                    (
+                      String(assignment.host_removed_cleaner_id || '') ===
+                        String(currentUserId) ||
+                      String(assignment.last_cancelled_cleaner_id || '') ===
+                        String(currentUserId)
+                    )
+                  );
+                });
+
+              return (
+                scheduleDate > today &&
+                (isActiveUpcoming || isReplacementPending)
+              );
+            })
+            .map((schedule) =>
+              parseLocalDate(
+                schedule.schedule.cleaning_date
+              ).toDateString()
             );
 
-        setFutureSchedules(
-          futureDates
-        );
+        setFutureSchedules(futureDates);
 
       } catch (err) {
         console.error(

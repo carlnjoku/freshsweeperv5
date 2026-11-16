@@ -97,6 +97,7 @@ import {
   setTokens,
   clearTokens,
 } from '../utils/tokenManager';
+import { isFullyVerified } from '../utils/verification';
 
 export const AuthContext = createContext();
 
@@ -195,22 +196,9 @@ export const AuthProvider = ({ children }) => {
         );
       }
 
-      const {
-        identity_verified,
-        onboarding_completed,
-        avatar: userAvatar,
-      } = user;
-
-      const verified =
-        user?.userType === 'cleaner'
-          ? !!(
-              identity_verified &&
-              onboarding_completed &&
-              userAvatar
-            )
-          : true;
-
-      setIsVerified(verified);
+      setIsVerified(
+        user?.userType === 'cleaner' ? isFullyVerified(user) : true
+      );
 
       setUserType(user?.userType || null);
 
@@ -220,7 +208,7 @@ export const AuthProvider = ({ children }) => {
         '$'
       );
 
-      setAvatar(userAvatar || '');
+      setAvatar(user?.avatar || '');
 
       setIsLoading(false);
 
@@ -543,22 +531,8 @@ export const AuthProvider = ({ children }) => {
         ...updatedUserData,
       }));
 
-      if (
-        updatedUserData.userType ===
-        'cleaner'
-      ) {
-        const {
-          identity_verified,
-          onboarding_completed,
-          avatar: updatedAvatar,
-        } = updatedUserData;
-
-        const verified =
-          identity_verified &&
-          onboarding_completed &&
-          !!updatedAvatar;
-
-        setIsVerified(verified);
+      if (updatedUserData.userType === 'cleaner') {
+        setIsVerified(isFullyVerified(updatedUserData));
       }
 
       const currentStorage =
@@ -637,26 +611,9 @@ export const AuthProvider = ({ children }) => {
             user?.avatar || ''
           );
 
-          if (
-            user?.userType ===
-            'cleaner'
-          ) {
-            const {
-              identity_verified,
-              onboarding_completed,
-              avatar: userAvatar,
-            } = user;
-
-            setIsVerified(
-              !!(
-                identity_verified &&
-                onboarding_completed &&
-                userAvatar
-              )
-            );
-          } else {
-            setIsVerified(true);
-          }
+          setIsVerified(
+            user?.userType === 'cleaner' ? isFullyVerified(user) : true
+          );
 
           console.log(
             '✅ Existing Freshsweeper session restored'

@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "freshsweeper",
+    "name": "Freshsweeper",
     "slug": "freshsweeperv5",
     "displayName": "Freshsweeper",
     "owner": "freshsweeper",
-    "scheme": "com.flavoursoft.freshsweeperv5",
+    "scheme": "com.nexalura.freshsweeper",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -84,8 +84,9 @@
     "ios": {
       "supportsTablet": true,
       "usesAppleSignIn": true,
-      "bundleIdentifier": "com.flavoursoft.freshsweeperv5",
+      "bundleIdentifier": "com.nexalura.freshsweeper",
       "infoPlist": {
+        "CFBundleDisplayName": "Freshsweeper",
         "NSPhotoLibraryUsageDescription": "Allow $(PRODUCT_NAME) to access your photos.",
         "NSCameraUsageDescription": "Allow $(PRODUCT_NAME) to access your camera.",
         "NSMicrophoneUsageDescription": "Allow $(PRODUCT_NAME) to access your microphone for video.",
@@ -102,11 +103,16 @@
     },
     "android": {
       "googleServicesFile": "./google-services.json",
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyAVFRFrTl9UKj_NZhvQAdQblwxEUsGRcu0"
+        }
+      },
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#00BFFF"
       },
-      "package": "com.flavoursoft.freshsweeperv5",
+      "package": "com.nexalura.freshsweeperv5",
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.READ_EXTERNAL_STORAGE",

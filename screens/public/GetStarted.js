@@ -4,6 +4,7 @@ import React, {
   useContext,
   useCallback,
   useMemo,
+  useRef,
 } from 'react';
 
 import {
@@ -72,6 +73,11 @@ const GetStarted = () => {
     () => createStyles(theme),
     [theme]
   );
+
+  // Auto-scroll refs for the auth section
+  const scrollViewRef = useRef(null);
+  const authSectionYRef = useRef(0);
+  const shouldScrollToAuthRef = useRef(false);
 
   /*
    * ============================================================
@@ -349,6 +355,16 @@ const GetStarted = () => {
    * ============================================================
    */
 
+  // const handleRoleSelect =
+  //   useCallback((role) => {
+  //     console.log(
+  //       '👤 Role selected:',
+  //       role
+  //     );
+
+  //     setSelectedRole(role);
+  //   }, []);
+
   const handleRoleSelect =
     useCallback((role) => {
       console.log(
@@ -356,8 +372,13 @@ const GetStarted = () => {
         role
       );
 
+      // Flag a scroll only when moving from no-role → role.
+      if (!selectedRole && role) {
+        shouldScrollToAuthRef.current = true;
+      }
+
       setSelectedRole(role);
-    }, []);
+    }, [selectedRole]);
 
   /*
    * ============================================================
@@ -1949,6 +1970,7 @@ const GetStarted = () => {
       />
 
       <ScrollView
+        ref={scrollViewRef}    
         contentContainerStyle={
           styles.scrollContent
         }
@@ -2140,9 +2162,31 @@ const GetStarted = () => {
             <Animatable.View
               animation="fadeInUp"
               duration={450}
+              onLayout={(event) => {
+                const y = event.nativeEvent.layout.y;
+                authSectionYRef.current = y;
+          
+                // Only auto-scroll the first time the section appears
+                // (or after deselect → reselect).
+                if (
+                  shouldScrollToAuthRef.current &&
+                  scrollViewRef.current
+                ) {
+                  shouldScrollToAuthRef.current = false;
+          
+                  // Defer one frame so the layout has fully settled.
+                  requestAnimationFrame(() => {
+                    scrollViewRef.current?.scrollTo({
+                      y: Math.max(0, y - 16),
+                      animated: true,
+                    });
+                  });
+                }
+              }}
               style={
                 styles.authSection
               }
+              
             >
               <View
                 style={

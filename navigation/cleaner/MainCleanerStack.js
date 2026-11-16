@@ -1450,6 +1450,10 @@ import ManualScheduleDateChange from '../../screens/cleaner/ManualScheduleDateCh
 
 import { tSafe } from '../../utils/tSafe';
 import CustomBackButton from '../../components/shared/CustomBackButton';
+import CleanerServiceArea from '../../screens/cleaner/AccountVerification/CleanerServiceArea';
+import EmailVerification from '../../screens/cleaner/AccountVerification/EmailVerification';
+import PhoneVerification from '../../screens/cleaner/AccountVerification/PhoneVerification';
+
 
 const Stack = createStackNavigator();
 
@@ -1673,11 +1677,23 @@ export default function MainCleanerStack() {
           <Stack.Screen
             name={ROUTES.account_verification_gate}
             component={AccountVerificationGate}
+            options={{
+              title: tSafe(
+                'verify_your_account',
+                'Verify Your Account'
+              ),
+            }}
           />
 
           <Stack.Screen
             name={ROUTES.account_verification_gate_id_verify}
             component={AccountVerificationGate}
+            options={{
+              title: tSafe(
+                'verify_your_account',
+                'Verify Your Account'
+              ),
+            }}
           />
         </>
       ) : (
@@ -1692,6 +1708,44 @@ export default function MainCleanerStack() {
 
       {/* INVITATIONS */}
 
+      <Stack.Screen
+        name={ROUTES.cleaner_service_area}
+        component={CleanerServiceArea}
+        // component={ServiceAreas}
+        options={{
+          headerShown: false,
+          gestureEnabled: false,
+          title: tSafe(
+            'service_area',
+            'Service Area'
+          ),
+        }}
+      />
+      <Stack.Screen
+        name={ROUTES.cleaner_email_verification}
+        component={EmailVerification}
+        options={{
+          headerShown: true,
+          gestureEnabled: false,
+          title: tSafe(
+            'email_verification',
+            'Email Verification'
+          ),
+        }}
+      />
+
+      <Stack.Screen
+        name={ROUTES.cleaner_phone_verification}
+        component={PhoneVerification}
+        options={{
+          headerShown: true,
+          gestureEnabled: false,
+          title: tSafe(
+            'phone_verification',
+            'Phone Verification'
+          ),
+        }}
+      />
       <Stack.Screen
         name={ROUTES.cleaner_invite_gate}
         component={InviteGate}

@@ -42,6 +42,7 @@ import userService from "../../services/connection/userService";
 import ROUTES from "../../constants/routes";
 
 import GoogleAutocomplete from "../../components/shared/GooglePlacesAutocomplete";
+import MapboxAutocomplete from "../../components/shared/MapboxAutocomplete";
 import AddressInput from "../../components/shared/AddressInput";
 import FloatingLabelPickerSelect from "../../components/shared/FloatingLabelPicker";
 import CleanerManagementModal from "./CleanerManagementModal";
@@ -54,6 +55,7 @@ import { geocodeAddress } from "../../utils/geocodeAddress";
 import { tSafe } from "../../utils/tSafe";
 
 import { GOOGLE_MAPS_API_KEY } from "../../env";
+import { MAP_BOX_SECRET_KEY } from "../../env";
 
 import { useTheme } from "../../theme";
 import AppText from "../../ui/AppText";
@@ -238,11 +240,8 @@ export default function AddProperty() {
    * ------------------------------------------------------------
    */
 
-  const scrollViewRef =
-    useRef(null);
-
-  const instructionInputRef =
-    useRef(null);
+  const scrollViewRef = useRef(null);
+  const instructionContainerRef = useRef(null);
 
   /*
    * ------------------------------------------------------------
@@ -660,73 +659,126 @@ export default function AddProperty() {
    * ==============================================================
    */
 
-  const handleAutocompleteSelect =
-    async (
-      selectedAddress
-    ) => {
-      try {
-        const {
-          latitude:
-            selectedLatitude,
-          longitude:
-            selectedLongitude,
-        } =
-          await geocodeAddress(
-            selectedAddress
-          );
+  // const handleAutocompleteSelect =
+  //   async (
+  //     selectedAddress
+  //   ) => {
+  //     try {
+  //       const {
+  //         latitude:
+  //           selectedLatitude,
+  //         longitude:
+  //           selectedLongitude,
+  //       } =
+  //         await geocodeAddress(
+  //           selectedAddress
+  //         );
 
-        setCoordinates({
-          latitude:
-            selectedLatitude,
-          longitude:
-            selectedLongitude,
-        });
+  //       setCoordinates({
+  //         latitude:
+  //           selectedLatitude,
+  //         longitude:
+  //           selectedLongitude,
+  //       });
 
-        setLatitude(
-          selectedLatitude
-        );
+  //       setLatitude(
+  //         selectedLatitude
+  //       );
 
-        setLongitude(
-          selectedLongitude
-        );
+  //       setLongitude(
+  //         selectedLongitude
+  //       );
 
-        setAddress(
-          selectedAddress
-        );
+  //       setAddress(
+  //         selectedAddress
+  //       );
 
-        setAutocompleteError(
-          null
-        );
+  //       setAutocompleteError(
+  //         null
+  //       );
 
-        setErrors(
-          (previous) => ({
-            ...previous,
-            address: null,
-          })
-        );
-      } catch (error) {
-        console.error(
-          "Geocoding failed:",
-          error
-        );
+  //       setErrors(
+  //         (previous) => ({
+  //           ...previous,
+  //           address: null,
+  //         })
+  //       );
+  //     } catch (error) {
+  //       console.error(
+  //         "Geocoding failed:",
+  //         error
+  //       );
 
-        setCoordinates(null);
+  //       setCoordinates(null);
 
-        setLatitude(null);
-        setLongitude(null);
+  //       setLatitude(null);
+  //       setLongitude(null);
 
-        setAutocompleteError(
-          tSafe(
-            "failed_verify_address",
-            "Failed to verify address. Please enter manually."
-          )
-        );
+  //       setAutocompleteError(
+  //         tSafe(
+  //           "failed_verify_address",
+  //           "Failed to verify address. Please enter manually."
+  //         )
+  //       );
 
-        setShowGoogleAutocomplete(
-          false
-        );
+  //       setShowGoogleAutocomplete(
+  //         false
+  //       );
+  //     }
+  //   };
+
+  const handleAutocompleteSelect = async (selectedAddress) => {
+    try {
+      if (!selectedAddress || typeof selectedAddress !== 'string') {
+        throw new Error('Invalid address selected');
       }
-    };
+  
+      // Perform permanent Mapbox geocoding
+      const result = await geocodeAddress(selectedAddress);
+  
+      const {
+        latitude,
+        longitude,
+      } = result;
+  
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude)
+      ) {
+        throw new Error('Geocoding returned invalid coordinates');
+      }
+  
+      setCoordinates({
+        latitude,
+        longitude,
+      });
+  
+      setLatitude(latitude);
+      setLongitude(longitude);
+      setAddress(selectedAddress);
+  
+      setAutocompleteError(null);
+  
+      setErrors(previous => ({
+        ...previous,
+        address: null,
+      }));
+  
+    } catch (error) {
+      console.error('Address selection failed:', error);
+  
+      setCoordinates(null);
+      setLatitude(null);
+      setLongitude(null);
+  
+      setAutocompleteError(
+        tSafe(
+          'failed_verify_address',
+          'Failed to verify address. Please enter manually.'
+        )
+      );
+    }
+  };
 
   const handleAutocompleteError =
     (error) => {
@@ -1550,21 +1602,27 @@ export default function AddProperty() {
     () => (
       <View>
         {showGoogleAutocomplete ? (
-          <GoogleAutocomplete
-            label={tSafe(
-              "property_address_label",
-              "Property Address"
-            )}
-            apiKey={
-              GOOGLE_MAPS_API_KEY
-            }
-            selected_address={
-              handleAutocompleteSelect
-            }
-            handleError={
-              handleAutocompleteError
-            }
+          <MapboxAutocomplete
+            label={tSafe("property_address_label", "Property Address")}
+            accessToken={MAP_BOX_SECRET_KEY}
+            selected_address={handleAutocompleteSelect}
+            handleError={handleAutocompleteError}
           />
+          // <GoogleAutocomplete
+          //   label={tSafe(
+          //     "property_address_label",
+          //     "Property Address"
+          //   )}
+          //   apiKey={
+          //     GOOGLE_MAPS_API_KEY
+          //   }
+          //   selected_address={
+          //     handleAutocompleteSelect
+          //   }
+          //   handleError={
+          //     handleAutocompleteError
+          //   }
+          // />
         ) : (
           <AddressInput
             label={tSafe(
@@ -2727,7 +2785,7 @@ export default function AddProperty() {
                       styles.formSpacing
                     }
                   >
-                    <TextInput
+                    {/* <TextInput
                       ref={
                         instructionInputRef
                       }
@@ -2817,7 +2875,49 @@ export default function AddProperty() {
                           300
                         );
                       }}
-                    />
+                    /> */}
+
+                      <View ref={instructionContainerRef} collapsable={false}>
+                        <TextInput
+                          mode="outlined"
+                          label={tSafe(
+                            "specific_instruction_label",
+                            "Specific Instruction"
+                          )}
+                          placeholder={tSafe(
+                            "specific_instruction_placeholder",
+                            "Specific Instruction"
+                          )}
+                          value={inputs.instructions}
+                          onChangeText={(text) =>
+                            handleChange(text, "instructions")
+                          }
+                          error={!!errors.instructions}
+                          multiline
+                          numberOfLines={5}
+                          theme={paperTheme}
+                          textColor={theme.input.text}
+                          placeholderTextColor={theme.input.placeholder}
+                          style={styles.multilineInput}
+                          onFocus={() => {
+                            setErrors((previous) => ({
+                              ...previous,
+                              instructions: null,
+                            }));
+
+                            setTimeout(() => {
+                              instructionContainerRef.current?.measureInWindow(
+                                (x, y, width, height) => {
+                                  scrollViewRef.current?.scrollTo({
+                                    y: Math.max(0, y + height - 200),
+                                    animated: true,
+                                  });
+                                }
+                              );
+                            }, 300);
+                          }}
+                        />
+                      </View>
 
                     <FieldError
                       message={
@@ -2872,7 +2972,7 @@ export default function AddProperty() {
                     CLEANERS
                 =================================================== */}
 
-                <AppCard
+                {/* <AppCard
                   variant="default"
                   style={
                     styles.sectionCard
@@ -2958,7 +3058,7 @@ export default function AddProperty() {
                       }
                     />
                   </TouchableOpacity>
-                </AppCard>
+                </AppCard> */}
 
                 {/* ==================================================
                     FINAL SUMMARY

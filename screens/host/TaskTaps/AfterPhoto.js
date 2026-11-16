@@ -6750,6 +6750,12 @@ const AfterPhoto = ({
 
   const [currentFeedbackTo, setCurrentFeedbackTo] =
     useState(null);
+  const [currentFeedbackCleanerName, setCurrentFeedbackCleanerName] = 
+    useState('');
+
+  const [currentFeedbackCleanerAvatar, setCurrentFeedbackCleanerAvatar] =
+    useState(null);
+    
 
   const pan = useState(new Animated.ValueXY())[0];
   const overlayOpacity = useState(new Animated.Value(1))[0];
@@ -6859,14 +6865,16 @@ const AfterPhoto = ({
   // Review handlers
   // ───────────────────────────────────────────────────────────
 
-  const handleApprove = async (cleanerId) => {
+  const handleApprove = async (cleanerId, cleanerName, cleanerAvatar) => {
     try {
       await userService.approveWork({
         scheduleId,
         cleanerId,
       });
-
+      
       setCurrentFeedbackTo(cleanerId);
+      setCurrentFeedbackCleanerName(cleanerName);
+      setCurrentFeedbackCleanerAvatar(cleanerAvatar || null);
       setFeedbackVisible(true);
 
       await fetchData();
@@ -6881,32 +6889,66 @@ const AfterPhoto = ({
     }
   };
 
+  // const handleFeedbackSubmit = async (feedback) => {
+  //   try {
+  //     const data = {
+  //       scheduleId,
+  //       cleanerId: currentFeedbackTo,
+  //       ...feedback,
+  //     };
+
+  //     await userService.sendFeedback(data);
+
+  //     Alert.alert(
+  //       tSafe('thank_you', 'Thank You'),
+  //       tSafe(
+  //         'feedback_submitted',
+  //         'Your feedback has been submitted!'
+  //       )
+  //     );
+
+  //     setFeedbackVisible(false);
+  //   } catch (error) {
+  //     Alert.alert(
+  //       tSafe('error', 'Error'),
+  //       tSafe(
+  //         'feedback_failed',
+  //         'Failed to send feedback. Please try again.'
+  //       )
+  //     );
+  //   }
+  // };
+
   const handleFeedbackSubmit = async (feedback) => {
+    console.log("1️⃣ Feedback submit handler started");
+  
     try {
       const data = {
         scheduleId,
         cleanerId: currentFeedbackTo,
         ...feedback,
       };
-
-      await userService.sendFeedback(data);
-
+  
+      console.log("2️⃣ Feedback payload prepared");
+  
+      const response = await userService.sendFeedback(data);
+  
+      console.log("3️⃣ Feedback request completed:", response.status);
+  
       Alert.alert(
         tSafe('thank_you', 'Thank You'),
-        tSafe(
-          'feedback_submitted',
-          'Your feedback has been submitted!'
-        )
+        tSafe('feedback_submitted', 'Your feedback has been submitted!')
       );
-
+  
       setFeedbackVisible(false);
+  
     } catch (error) {
+      console.log("4️⃣ Feedback submission failed:", error);
+  
       Alert.alert(
         tSafe('error', 'Error'),
-        tSafe(
-          'feedback_failed',
-          'Failed to send feedback. Please try again.'
-        )
+        error.response?.data?.detail ||
+          tSafe('feedback_failed', 'Failed to send feedback. Please try again.')
       );
     }
   };
@@ -7926,7 +7968,11 @@ const AfterPhoto = ({
                     styles.approveButtonSmall,
                   ]}
                   onPress={() =>
-                    handleApprove(cleaner.cleanerId)
+                    handleApprove(
+                      cleaner.cleanerId,
+                      `${cleaner.firstname || ''} ${cleaner.lastname || ''}`.trim(),
+                      cleaner.avatar
+                    )
                   }
                 >
                   <MaterialCommunityIcons
@@ -8130,7 +8176,7 @@ const AfterPhoto = ({
           <View style={styles.header}>
             <View style={styles.headerIcon}>
               <MaterialCommunityIcons
-                name="camera-check-outline"
+                name="camera"
                 size={24}
                 color={theme.brand.primary}
               />
@@ -8416,9 +8462,12 @@ const AfterPhoto = ({
             }
             style={styles.feedbackModalContainer}
           >
+            
             <FeedbackModal
               onSubmit={handleFeedbackSubmit}
               feedbackTo={currentFeedbackTo}
+              cleanerName={currentFeedbackCleanerName}
+              cleanerAvatar={currentFeedbackCleanerAvatar}
               onInputFocus={() => {}}
               onInputBlur={() => {}}
               onClose={() =>

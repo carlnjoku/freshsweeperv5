@@ -3499,7 +3499,10 @@ import React, {
   
     return (
       <Provider>
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView
+          style={styles.safeArea}
+          edges={['top', 'left', 'right', 'bottom']}
+        >
           <StatusBar
             backgroundColor={theme.background.default}
             barStyle={isDark ? 'light-content' : 'dark-content'}

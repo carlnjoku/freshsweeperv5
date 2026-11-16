@@ -44,6 +44,11 @@ const iconMap = {
     family: MaterialCommunityIcons,
   },
 
+  [ROUTES.cleaner_payout_settings]: {
+    icon: 'bank-outline',
+    family: MaterialCommunityIcons,
+  },
+
   [ROUTES.cleaner_earnings]: {
     icon: 'credit-card-outline',
     family: MaterialCommunityIcons,
@@ -379,6 +384,13 @@ export default function CustomDrawer(props) {
         label: tSafe(
           'drawer_my_profile',
           'My Profile'
+        ),
+      },
+      {
+        name: ROUTES.cleaner_payout_settings,
+        label: tSafe(
+          'payout_settings',
+          'Payout Settings'
         ),
       },
 

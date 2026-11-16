@@ -1,983 +1,3 @@
-// import React, { useRef, useEffect, useContext, useState } from 'react';
-// import {
-//   SafeAreaView,
-//   StatusBar,
-//   View,
-//   Text,
-//   StyleSheet,
-//   ActivityIndicator,
-//   FlatList,
-//   Animated,
-//   TouchableOpacity,
-//   RefreshControl,
-// } from 'react-native';
-// import { MaterialCommunityIcons } from '@expo/vector-icons';
-// import COLORS from '../../constants/colors';
-// import { useNavigation, useFocusEffect } from '@react-navigation/native';
-// import ROUTES from '../../constants/routes';
-// import CleaningRequestItem from '../../components/cleaner/CleaningRequestItem';
-// import { AuthContext } from '../../context/AuthContext';
-// import userService from '../../services/connection/userService';
-// import NoScheduleMessage from '../../components/cleaner/NoScheduleMessage';
-// import { get_clean_future_requests } from '../../utils/get_cleaner_future_request';
-// import { useTranslation } from 'react-i18next';
-// import InviteBanner from '../../components/cleaner/InviteBanner';
-// import UpcomingSummaryCard from '../../components/shared/UpcomingSummaryCard';
-
-// import NewRequestsSummaryCard from '../../components/cleaner/NewRequestSummaryCard';
-// import { tSafe } from '../../utils/tSafe';
-// import UpcomingScheduleListItem from '../../components/shared/UpcomingScheduleListItem';
-
-// /* ---------------------------------- tokens --------------------------------- */
-
-// const BG = '#F6F7FB';
-// const SURFACE = '#FFFFFF';
-// const BORDER = '#EEF0F5';
-// const TEXT = '#0F172A';
-// const MUTED = '#7C8798';
-
-// const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24 };
-// const R = { sm: 12, md: 18, lg: 24, xl: 28, pill: 999 };
-
-// const cardShadow = {
-//   shadowColor: '#0F172A',
-//   shadowOffset: { width: 0, height: 6 },
-//   shadowOpacity: 0.06,
-//   shadowRadius: 14,
-//   elevation: 3,
-// };
-
-// /* ------------------------------ small components --------------------------- */
-
-// const StatPill = ({ icon, value, label, color }) => (
-//   <View style={styles.statPill}>
-//     <View style={[styles.statPillIcon, { backgroundColor: color + '14' }]}>
-//       <MaterialCommunityIcons name={icon} size={18} color={color} />
-//     </View>
-//     <Text style={styles.statPillValue} numberOfLines={1}>
-//       {value}
-//     </Text>
-//     <Text style={styles.statPillLabel} numberOfLines={1}>
-//       {label}
-//     </Text>
-//   </View>
-// );
-
-// const SectionHeader = ({ title, count, onViewAll, showViewAll = true }) => (
-//   <View style={styles.sectionHeader}>
-//     <View style={styles.sectionTitleRow}>
-//       <Text style={styles.sectionTitle}>{title}</Text>
-//       {count > 0 && (
-//         <View style={styles.countBadge}>
-//           <Text style={styles.countBadgeText}>{count}</Text>
-//         </View>
-//       )}
-//     </View>
-//     {showViewAll && count > 0 && (
-//       <TouchableOpacity onPress={onViewAll} style={styles.viewAllButton} activeOpacity={0.7}>
-//         <Text style={styles.viewAllText}>{tSafe('view_all', 'View all')}</Text>
-//         <MaterialCommunityIcons name="chevron-right" size={18} color={COLORS.primary} />
-//       </TouchableOpacity>
-//     )}
-//   </View>
-// );
-
-// // const QuickAction = ({ icon, label, color, tint, onPress }) => (
-// //   <TouchableOpacity style={styles.quickAction} onPress={onPress} activeOpacity={0.85}>
-// //     <View style={[styles.quickActionIcon, { backgroundColor: tint }]}>
-// //       <MaterialCommunityIcons name={icon} size={22} color={color} />
-// //     </View>
-// //     <Text style={styles.quickActionLabel} numberOfLines={1}>
-// //       {label}
-// //     </Text>
-// //   </TouchableOpacity>
-// // );
-
-// const QuickAction = ({ icon, label, onPress }) => (
-//   <TouchableOpacity style={styles.quickAction} onPress={onPress} activeOpacity={0.85}>
-//     <View style={styles.quickActionIcon}>
-//       <MaterialCommunityIcons name={icon} size={22} color={TEXT} />
-//     </View>
-//     <Text style={styles.quickActionLabel} numberOfLines={1}>
-//       {label}
-//     </Text>
-//   </TouchableOpacity>
-// );
-
-// /* --------------------------------- dashboard ------------------------------- */
-
-// const Dashboard = () => {
-//   const navigation = useNavigation();
-//   const { currentUserId, currentUser, currency, notificationUnreadCount } = useContext(AuthContext);
-//   const { t, i18n } = useTranslation();
-
-//   const [firstname, setFirstname] = useState('');
-//   const [lastname, setLastname] = useState('');
-//   const [email, setEmail] = useState('');
-//   const [avatar, setAvatar] = useState('');
-//   const [upcoming_schedule, setUpcomingSchedule] = useState([]);
-//   const [cleaning_requests, setCleaningRequests] = useState([]);
-//   const [pending_payment, setPendingPayment] = useState([]);
-//   const [all_cleaning_requests, setAllCleaningRequests] = useState([]);
-//   const [accountStatus, setAccountStatus] = useState(null);
-//   const [weekly_earning, setWeeklyEarning] = useState(0);
-//   const [accountId, setAccountId] = useState(null);
-//   const [business_type, setBusinessType] = useState(null);
-//   const [loading, setLoading] = useState(true);
-//   const [ratings, setCleanerRatings] = useState([]);
-//   const [location, setLocation] = useState('');
-//   const [refreshing, setRefreshing] = useState(false);
-//   const [performance, setPerformance] = useState(null);
-
-//   const fadeAnim = useRef(new Animated.Value(0)).current;
-//   const slideAnim = useRef(new Animated.Value(20)).current;
-
-//   const [showBanner, setShowBanner] = useState(false);
-//   const [inviteCount, setInviteCount] = useState(0);
-//   const [pendingInvites, setPendingInvites] = useState([]);
-
-//   useEffect(() => {
-//     checkPendingInvites();
-//   }, []);
-
-//   const checkPendingInvites = async () => {
-//     const response = await userService.getPendingInvites(currentUserId);
-//     if (response.data.length > 0) {
-//       setPendingInvites(response.data);
-//       setInviteCount(response.data.length);
-//       setShowBanner(true);
-//     }
-//   };
-
-//   const handleAccept = () => {
-//     if (pendingInvites.length === 0) return;
-//     const invite = pendingInvites[0];
-//     navigation.navigate(ROUTES.cleaner_property_preview, {
-//       propertyId: invite.property_id,
-//       inviteToken: invite.token,
-//     });
-//     setShowBanner(false);
-//   };
-
-//   const handleDismiss = () => setShowBanner(false);
-
-//   /* ------------------------------- header bar ------------------------------ */
-
-//   useEffect(() => {
-//     navigation.setOptions({
-//       title: `${tSafe('welcome_back', 'Welcome back')}, ${currentUser?.firstname || ''}`,
-//       headerTitleStyle: {
-//         fontWeight: '700',
-//         fontSize: 18,
-//         color: TEXT,
-//         letterSpacing: -0.3,
-//       },
-//       headerStyle: {
-//         backgroundColor: BG,
-//         borderBottomWidth: 0,
-//         elevation: 0,
-//         shadowOpacity: 0,
-//       },
-//       headerTintColor: TEXT,
-//       headerShadowVisible: false,
-//       headerRight: () => (
-//         <TouchableOpacity
-//           style={styles.notificationWrapper}
-//           onPress={() => navigation.navigate(ROUTES.notification)}
-//           activeOpacity={0.8}
-//         >
-//           <MaterialCommunityIcons name="bell-outline" size={22} color={TEXT} />
-//           {notificationUnreadCount > 0 && (
-//             <View style={styles.badge}>
-//               <Text style={styles.badgeText}>
-//                 {notificationUnreadCount > 9 ? '9+' : notificationUnreadCount}
-//               </Text>
-//             </View>
-//           )}
-//         </TouchableOpacity>
-//       ),
-//     });
-//   }, [navigation, currentUser, notificationUnreadCount, i18n.language]);
-
-//   /* -------------------------------- animation ------------------------------ */
-
-//   useEffect(() => {
-//     Animated.parallel([
-//       Animated.timing(fadeAnim, { toValue: 1, duration: 520, useNativeDriver: true }),
-//       Animated.timing(slideAnim, { toValue: 0, duration: 520, useNativeDriver: true }),
-//     ]).start();
-//   }, []);
-
-//   /* ------------------------------- data loading ---------------------------- */
-
-//   const onRefresh = React.useCallback(() => {
-//     setRefreshing(true);
-//     fetchAllData().then(() => setRefreshing(false));
-//   }, []);
-
-//   const fetchAllData = async () => {
-//     await Promise.all([
-//       fetchUser(),
-//       fetchAssignTasks(),
-//       fetchRequests(),
-//       fetchallRequests(),
-//       fetchPendingPayment(),
-//       fetchWeeklyEarnings(),
-//       fetchCleanerRatings(),
-//     ]);
-//   };
-
-//   useFocusEffect(
-//     React.useCallback(() => {
-//       fetchAllData();
-//     }, [])
-//   );
-
-//   const fetchUser = async () => {
-//     try {
-//       await userService.getUser(currentUserId).then((response) => {
-//         const res = response.data;
-//         setEmail(res.email || '');
-//         setFirstname(res.firstname || '');
-//         setLastname(res.lastname || '');
-//         setAccountStatus(res.stripe_accountStatus || 'not_started');
-//         setAccountId(res.stripe_account_id);
-//         setBusinessType(res.stripe_business_type);
-//         setPerformance(res.calculated_performance);
-
-//         if (res.location) {
-//           if (typeof res.location === 'string') {
-//             setLocation(res.location);
-//           } else if (typeof res.location === 'object') {
-//             const city = res.location.city || '';
-//             const country = res.location.country_name || '';
-//             setLocation(city || country ? `${city}${city && country ? ', ' : ''}${country}` : '');
-//           }
-//         } else {
-//           setLocation('');
-//         }
-
-//         setLoading(false);
-//       });
-//     } catch (e) {
-//       console.log(e);
-//       setLoading(false);
-//     }
-//   };
-
-//   const fetchRequests = async () => {
-//     try {
-//       await userService.getMyCleaningRequest(currentUserId).then((response) => {
-//         setCleaningRequests(response.data);
-//       });
-//     } catch (e) {
-//       console.log(e);
-//     }
-//   };
-
-//   const fetchPendingPayment = async () => {
-//     try {
-//       await userService.getMyCleaningPendingPayment(currentUserId).then((response) => {
-//         const pendingPay = response.data.filter((request) => request.status === 'pending_payment');
-//         setPendingPayment(pendingPay);
-//       });
-//     } catch (e) {
-//       console.log(e);
-//     }
-//   };
-
-//   const fetchallRequests = async () => {
-//     try {
-//       await userService.getAllCleaningRequest(currentUserId).then((response) => {
-//         setAllCleaningRequests(get_clean_future_requests(response.data));
-//       });
-//     } catch (e) {
-//       console.log(e);
-//     }
-//   };
-
-//   const fetchAssignTasks = async () => {
-//     try {
-//       await userService.getMySchedules(currentUserId).then((response) => {
-//         setUpcomingSchedule(response.data);
-//       });
-//     } catch (e) {
-//       console.log(e);
-//     }
-//   };
-
-//   const fetchWeeklyEarnings = async () => {
-//     try {
-//       await userService.getWeeklyEarningToDate(currentUserId).then((response) => {
-//         setWeeklyEarning(response.data.total_earnings || 0);
-//       });
-//     } catch (e) {
-//       console.log(e);
-//     }
-//   };
-
-//   const fetchCleanerRatings = async () => {
-//     try {
-//       const response = await userService.getCleanerFeedbacks(currentUserId);
-//       setCleanerRatings(response.data.data || []);
-//     } catch (e) {
-//       console.log(e);
-//     }
-//   };
-
-//   /* --------------------------------- helpers ------------------------------- */
-
-//   const calculateOverallRating = (ratingList, cleanerId) => {
-//     const cleanerRatings = ratingList.filter((r) => r.cleanerId === cleanerId);
-//     if (cleanerRatings.length === 0) return '0.0';
-//     const total = cleanerRatings.reduce((sum, r) => sum + r.averageRating, 0);
-//     return (total / cleanerRatings.length).toFixed(1);
-//   };
-
-//   const getCompletedJobsCount = () =>
-//     upcoming_schedule.filter((schedule) => schedule.status === 'completed').length;
-
-//   const handleUpdateProfile = () => navigation.navigate(ROUTES.cleaner_profile);
-
-//   /* --------------------------------- loading ------------------------------- */
-
-//   if (loading) {
-//     return (
-//       <View style={styles.loadingContainer}>
-//         <ActivityIndicator size="large" color={COLORS.primary} />
-//         <Text style={styles.loadingText}>
-//           {tSafe('loading_dashboard', 'Loading your dashboard...')}
-//         </Text>
-//       </View>
-//     );
-//   }
-
-//   const weeklyGoalPct = Math.min((weekly_earning / 1000) * 100, 100);
-//   const hasAnything =
-//     upcoming_schedule.length > 0 || cleaning_requests.length > 0 || pending_payment.length > 0;
-
-//   /* ---------------------------------- render ------------------------------- */
-
-//   return (
-//     <SafeAreaView style={styles.container}>
-//       <StatusBar barStyle="dark-content" backgroundColor={BG} />
-
-//       <Animated.ScrollView
-//         style={[
-//           styles.scrollView,
-//           { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
-//         ]}
-//         contentContainerStyle={styles.scrollContent}
-//         refreshControl={
-//           <RefreshControl
-//             refreshing={refreshing}
-//             onRefresh={onRefresh}
-//             tintColor={COLORS.primary}
-//             colors={[COLORS.primary]}
-//           />
-//         }
-//         showsVerticalScrollIndicator={false}
-//       >
-//         {showBanner && (
-//           <InviteBanner
-//             onAccept={handleAccept}
-//             onDismiss={handleDismiss}
-//             inviteCount={inviteCount}
-//             propertyName={pendingInvites[0]?.property_name}
-//           />
-//         )}
-
-//         {/* ------------------------------ hero card ----------------------------- */}
-//         <View style={styles.heroCard}>
-//           <View style={[styles.heroOrb, styles.heroOrbOne]} />
-//           <View style={[styles.heroOrb, styles.heroOrbTwo]} />
-
-//           <View style={styles.heroTopRow}>
-//             <View style={styles.heroLabelRow}>
-//               <MaterialCommunityIcons name="wallet-outline" size={14} color="rgba(255,255,255,0.85)" />
-//               <Text style={styles.heroLabel}>
-//                 {tSafe('this_weeks_earnings', "This Week's Earnings")}
-//               </Text>
-//             </View>
-//             <View style={styles.heroTrendBadge}>
-//               <MaterialCommunityIcons name="trending-up" size={14} color={COLORS.primary} />
-//             </View>
-//           </View>
-
-//           <Text style={styles.heroAmount}>${weekly_earning.toFixed(2)}</Text>
-
-//           <View style={styles.heroProgressTrack}>
-//             <View style={[styles.heroProgressFill, { width: `${weeklyGoalPct}%` }]} />
-//           </View>
-
-//           <View style={styles.heroFooterRow}>
-//             <Text style={styles.heroSubtitle}>
-//               {tSafe('keep_up_great_work', 'Keep up the great work!')}
-//             </Text>
-//             <TouchableOpacity
-//               style={styles.heroCta}
-//               activeOpacity={0.85}
-//               onPress={() => navigation.navigate(ROUTES.cleaner_payment_history)}
-//             >
-//               <Text style={styles.heroCtaText}>{tSafe('details', 'Details')}</Text>
-//               <MaterialCommunityIcons name="arrow-right" size={14} color={COLORS.primary} />
-//             </TouchableOpacity>
-//           </View>
-//         </View>
-
-//         {/* ------------------------------ stat pills ---------------------------- */}
-//         <View style={styles.statsRow}>
-//           <StatPill
-//             icon="check-circle-outline"
-//             value={getCompletedJobsCount()}
-//             label={tSafe('completed', 'Completed')}
-//             color="#10B981"
-//           />
-//           <StatPill
-//             icon="star-outline"
-//             value={calculateOverallRating(ratings, currentUserId)}
-//             label={tSafe('rating', 'Rating')}
-//             color="#F59E0B"
-//           />
-//           <StatPill
-//             icon="calendar-clock"
-//             value={upcoming_schedule.length}
-//             label={tSafe('upcoming', 'Upcoming')}
-//             color={COLORS.primary}
-//           />
-//         </View>
-
-//         {/* ---------------------------- new requests --------------------------- */}
-//         {cleaning_requests.length > 0 && (
-//           <View style={styles.section}>
-//             <Text style={styles.sectionTitle}>
-//               {tSafe('new_requests', 'New Requests')}
-//             </Text>
-
-//             <NewRequestsSummaryCard
-//               requests={cleaning_requests}
-//               onPress={() =>
-//                 navigation.navigate(ROUTES.cleaner_all_requests, {
-//                   active_requests: cleaning_requests,
-//                 })
-//               }
-//             />
-//           </View>
-//         )}
-
-//         {/* --------------------------- pending payments ------------------------ */}
-//         {pending_payment.length > 0 && (
-//           <View style={styles.section}>
-//             <SectionHeader
-//               title={tSafe('pending_payments', 'Pending Payments')}
-//               count={pending_payment.length}
-//               onViewAll={() => navigation.navigate(ROUTES.cleaner_payments)}
-//             />
-//             <FlatList
-//               data={pending_payment.slice(0, 3)}
-//               renderItem={({ item }) => (
-//                 <CleaningRequestItem item={item} status={item.status} currency={currency} />
-//               )}
-//               scrollEnabled={false}
-//               keyExtractor={(item) => item._id || item.id}
-//               ItemSeparatorComponent={() => <View style={styles.listSeparator} />}
-//             />
-//           </View>
-//         )}
-
-//         {/* -------------------------- upcoming schedule ------------------------ */}
-//         {/* {upcoming_schedule.length > 0 && (
-//           <View style={styles.section}>
-//             <SectionHeader
-//               title={tSafe('upcoming_schedule', 'Upcoming Schedule')}
-//               count={upcoming_schedule.length}
-//               onViewAll={() => navigation.navigate(ROUTES.cleaner_schedules)}
-//             />
-//             <UpcomingSummaryCard schedules={upcoming_schedule} />
-//           </View>
-//         )} */}
-
-//         {upcoming_schedule.length > 0 && (
-//           <View style={styles.section}>
-//             <SectionHeader
-//               title={tSafe('upcoming_schedule', 'Upcoming Schedule')}
-//               count={upcoming_schedule.length}
-//               showViewAll={false}
-//             />
-
-//             <UpcomingScheduleListItem
-//               item={upcoming_schedule[0]}
-//               currency={currency}
-//               replacementWorkflows={upcoming_schedule[0]?.replacementWorkflows || []}
-//             />
-
-//             {upcoming_schedule.length > 1 && (
-//               <TouchableOpacity
-//                 style={styles.viewAllSchedulesLink}
-//                 onPress={() => navigation.navigate(ROUTES.cleaner_schedules)}
-//                 activeOpacity={0.85}
-//               >
-//                 <Text style={styles.viewAllSchedulesText}>
-//                   {`${tSafe('view_all', 'View all')} ${upcoming_schedule.length} ${tSafe(
-//                     'upcoming_schedules',
-//                     'upcoming schedules'
-//                   )}`}
-//                 </Text>
-//                 <MaterialCommunityIcons
-//                   name="arrow-right"
-//                   size={16}
-//                   color={COLORS.primary}
-//                 />
-//               </TouchableOpacity>
-//             )}
-//           </View>
-//         )}
-
-//         {/* ------------------------------ empty state -------------------------- */}
-//         {!hasAnything && <NoScheduleMessage onUpdateProfile={handleUpdateProfile} />}
-
-//         {/* ----------------------------- quick actions ------------------------- */}
-//         <View style={styles.section}>
-//           <Text style={styles.sectionTitle}>{tSafe('quick_actions', 'Quick Actions')}</Text>
-//           <View style={styles.quickActionsRow}>
-//             <QuickAction
-//               icon="calendar-month-outline"
-//               label={tSafe('schedule', 'Schedule')}
-//               onPress={() => navigation.navigate(ROUTES.cleaner_schedules)}
-//             />
-//             <QuickAction
-//               icon="clipboard-text-outline"
-//               label={tSafe('requests', 'Requests')}
-//               onPress={() =>
-//                 navigation.navigate(ROUTES.cleaner_all_requests, {
-//                   active_requests: cleaning_requests,
-//                 })
-//               }
-//             />
-//             <QuickAction
-//               icon="cash-multiple"
-//               label={tSafe('payments', 'Payments')}
-//               onPress={() => navigation.navigate(ROUTES.cleaner_payment_history)}
-//             />
-//             <QuickAction
-//               icon="account-cog-outline"
-//               label={tSafe('profile', 'Profile')}
-//               onPress={() => navigation.navigate(ROUTES.cleaner_profile)}
-//             />
-//           </View>
-//         </View>
-//       </Animated.ScrollView>
-//     </SafeAreaView>
-//   );
-// };
-
-// /* ---------------------------------- styles --------------------------------- */
-
-// const styles = StyleSheet.create({
-//   container: { flex: 1, backgroundColor: BG },
-//   scrollView: { flex: 1 },
-//   scrollContent: { paddingTop: S.sm, paddingBottom: 56 },
-
-//   /* loading */
-//   loadingContainer: {
-//     flex: 1,
-//     justifyContent: 'center',
-//     alignItems: 'center',
-//     backgroundColor: BG,
-//   },
-//   loadingText: { marginTop: 14, fontSize: 15, color: MUTED, fontWeight: '500' },
-
-//   /* hero */
-//   heroCard: {
-//     marginHorizontal: S.xl,
-//     marginTop: S.md,
-//     borderRadius: R.xl,
-//     padding: 22,
-//     backgroundColor: COLORS.primary,
-//     overflow: 'hidden',
-//     shadowColor: COLORS.primary,
-//     shadowOffset: { width: 0, height: 12 },
-//     shadowOpacity: 0.28,
-//     shadowRadius: 20,
-//     elevation: 8,
-//   },
-//   heroOrb: {
-//     position: 'absolute',
-//     borderRadius: R.pill,
-//     backgroundColor: 'rgba(255,255,255,0.10)',
-//   },
-//   heroOrbOne: { width: 190, height: 190, top: -100, right: -55 },
-//   heroOrbTwo: {
-//     width: 130,
-//     height: 130,
-//     bottom: -80,
-//     left: -35,
-//     backgroundColor: 'rgba(255,255,255,0.07)',
-//   },
-//   heroTopRow: {
-//     flexDirection: 'row',
-//     justifyContent: 'space-between',
-//     alignItems: 'center',
-//   },
-//   heroLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-//   heroLabel: {
-//     fontSize: 13,
-//     fontWeight: '600',
-//     color: 'rgba(255,255,255,0.85)',
-//     letterSpacing: 0.2,
-//   },
-//   heroTrendBadge: {
-//     width: 30,
-//     height: 30,
-//     borderRadius: R.pill,
-//     backgroundColor: '#FFFFFF',
-//     justifyContent: 'center',
-//     alignItems: 'center',
-//   },
-//   heroAmount: {
-//     fontSize: 40,
-//     fontWeight: '800',
-//     color: '#FFFFFF',
-//     letterSpacing: -1,
-//     marginTop: 10,
-//   },
-//   heroProgressTrack: {
-//     height: 6,
-//     borderRadius: 3,
-//     backgroundColor: 'rgba(255,255,255,0.22)',
-//     marginTop: 18,
-//     overflow: 'hidden',
-//   },
-//   heroProgressFill: { height: '100%', borderRadius: 3, backgroundColor: '#FFFFFF' },
-//   heroFooterRow: {
-//     flexDirection: 'row',
-//     justifyContent: 'space-between',
-//     alignItems: 'center',
-//     marginTop: 16,
-//   },
-//   heroSubtitle: { fontSize: 13, color: 'rgba(255,255,255,0.82)', fontWeight: '500' },
-//   heroCta: {
-//     flexDirection: 'row',
-//     alignItems: 'center',
-//     gap: 4,
-//     backgroundColor: '#FFFFFF',
-//     paddingHorizontal: 12,
-//     paddingVertical: 7,
-//     borderRadius: R.pill,
-//   },
-//   heroCtaText: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
-
-//   /* stats */
-//   statsRow: {
-//     flexDirection: 'row',
-//     paddingHorizontal: S.xl,
-//     marginTop: S.xl,
-//     gap: S.md,
-//   },
-//   statPill: {
-//     flex: 1,
-//     backgroundColor: SURFACE,
-//     borderRadius: R.md,
-//     paddingVertical: 16,
-//     paddingHorizontal: 10,
-//     alignItems: 'center',
-//     borderWidth: 1,
-//     borderColor: BORDER,
-//     ...cardShadow,
-//   },
-//   statPillIcon: {
-//     width: 38,
-//     height: 38,
-//     borderRadius: 13,
-//     justifyContent: 'center',
-//     alignItems: 'center',
-//     marginBottom: 10,
-//   },
-//   statPillValue: {
-//     fontSize: 20,
-//     fontWeight: '800',
-//     color: TEXT,
-//     letterSpacing: -0.4,
-//   },
-//   statPillLabel: {
-//     fontSize: 10,
-//     color: MUTED,
-//     fontWeight: '700',
-//     marginTop: 3,
-//     letterSpacing: 0.6,
-//     textTransform: 'uppercase',
-//   },
-
-//   /* sections */
-//   section: { marginTop: S.xxl, paddingHorizontal: S.xl },
-//   sectionHeader: {
-//     flexDirection: 'row',
-//     justifyContent: 'space-between',
-//     alignItems: 'center',
-//     marginBottom: S.lg,
-//   },
-//   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-//   sectionTitle: {
-//     fontSize: 17,
-//     fontWeight: '700',
-//     color: TEXT,
-//     letterSpacing: -0.25,
-//     marginBottom:10
-//   },
-//   countBadge: {
-//     minWidth: 22,
-//     paddingHorizontal: 8,
-//     paddingVertical: 2,
-//     borderRadius: R.pill,
-//     backgroundColor: COLORS.primary + '16',
-//     alignItems: 'center',
-//     justifyContent: 'center',
-//   },
-//   countBadgeText: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
-//   viewAllButton: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-//   viewAllText: { fontSize: 13, fontWeight: '600', color: COLORS.primary },
-//   listSeparator: { height: S.md },
-
-//   /* quick actions */
-//   quickActionsRow: { flexDirection: 'row', gap: S.md, marginTop: S.lg },
-//   quickAction: {
-//     flex: 1,
-//     backgroundColor: SURFACE,
-//     borderRadius: R.md,
-//     paddingVertical: 16,
-//     alignItems: 'center',
-//     borderWidth: 1,
-//     borderColor: BORDER,
-//     ...cardShadow,
-//   },
-//   quickActionIcon: {
-//     width: 44,
-//     height: 44,
-//     borderRadius: 14,
-//     justifyContent: 'center',
-//     alignItems: 'center',
-//     marginBottom: 10,
-//   },
-//   quickActionLabel: { fontSize: 11.5, fontWeight: '600', color: TEXT },
-
-//   /* notification */
-//   notificationWrapper: {
-//     position: 'relative',
-//     width: 40,
-//     height: 40,
-//     borderRadius: 14,
-//     backgroundColor: SURFACE,
-//     justifyContent: 'center',
-//     alignItems: 'center',
-//     marginRight: 12,
-//     borderWidth: 1,
-//     borderColor: BORDER,
-//   },
-//   badge: {
-//     position: 'absolute',
-//     top: -4,
-//     right: -4,
-//     backgroundColor: '#EF4444',
-//     borderRadius: 10,
-//     minWidth: 18,
-//     height: 18,
-//     paddingHorizontal: 4,
-//     justifyContent: 'center',
-//     alignItems: 'center',
-//     borderWidth: 2,
-//     borderColor: BG,
-//   },
-//   badgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
-//   requestsSummaryCard: {
-//     flexDirection: 'row',
-//     alignItems: 'center',
-//     backgroundColor: SURFACE,
-//     borderRadius: R.lg,
-//     padding: 18,
-//     borderWidth: 1,
-//     borderColor: BORDER,
-//     ...cardShadow,
-//   },
-//   requestsSummaryIcon: {
-//     width: 54,
-//     height: 54,
-//     borderRadius: 18,
-//     backgroundColor: COLORS.primary + '12',
-//     justifyContent: 'center',
-//     alignItems: 'center',
-//     marginRight: 16,
-//   },
-//   requestsSummaryContent: {
-//     flex: 1,
-//   },
-//   requestsSummaryCount: {
-//     fontSize: 26,
-//     fontWeight: '800',
-//     color: TEXT,
-//     letterSpacing: -0.6,
-//   },
-//   requestsSummaryLabel: {
-//     fontSize: 14,
-//     color: MUTED,
-//     fontWeight: '500',
-//     marginTop: 2,
-//   },
-
-//   /* ---------------------------- new requests summary --------------------------- */
-// summaryCard: {
-//   flexDirection: 'row',
-//   alignItems: 'center',
-//   backgroundColor: '#F4F8FF',
-//   borderRadius: R.lg,
-//   paddingVertical: 18,
-//   paddingHorizontal: 18,
-//   borderWidth: 1,
-//   borderColor: COLORS.primary + '22',
-//   overflow: 'hidden',
-//   marginTop: S.md,
-//   ...cardShadow,
-// },
-// summaryOrb: {
-//   position: 'absolute',
-//   borderRadius: R.pill,
-//   backgroundColor: COLORS.primary + '0F',
-// },
-// summaryOrbOne: { width: 150, height: 150, top: -80, right: -40 },
-// summaryOrbTwo: {
-//   width: 90,
-//   height: 90,
-//   bottom: -50,
-//   left: -25,
-//   backgroundColor: COLORS.primary + '0A',
-// },
-
-// summaryIconWrap: {
-//   width: 56,
-//   height: 56,
-//   borderRadius: 18,
-//   backgroundColor: '#FFFFFF',
-//   justifyContent: 'center',
-//   alignItems: 'center',
-//   marginRight: 16,
-//   borderWidth: 1,
-//   borderColor: COLORS.primary + '1F',
-//   ...cardShadow,
-// },
-// liveDot: {
-//   position: 'absolute',
-//   top: 8,
-//   right: 8,
-//   width: 10,
-//   height: 10,
-//   borderRadius: 5,
-//   backgroundColor: '#EF4444',
-//   borderWidth: 2,
-//   borderColor: '#FFFFFF',
-// },
-
-// summaryCenter: { flex: 1 },
-// summaryCountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-// summaryCount: {
-//   fontSize: 30,
-//   fontWeight: '800',
-//   color: TEXT,
-//   letterSpacing: -1,
-// },
-// newPill: {
-//   paddingHorizontal: 8,
-//   paddingVertical: 3,
-//   borderRadius: R.pill,
-//   backgroundColor: COLORS.primary,
-// },
-// newPillText: {
-//   fontSize: 9,
-//   fontWeight: '800',
-//   color: '#FFFFFF',
-//   letterSpacing: 0.8,
-// },
-// summaryLabel: {
-//   fontSize: 14,
-//   fontWeight: '600',
-//   color: TEXT,
-//   marginTop: 2,
-// },
-// summaryHint: {
-//   fontSize: 12,
-//   color: MUTED,
-//   marginTop: 3,
-//   fontWeight: '500',
-// },
-
-// summaryRight: { alignItems: 'flex-end', gap: 10, marginLeft: 8 },
-// avatarStack: { flexDirection: 'row', alignItems: 'center' },
-// avatar: {
-//   width: 30,
-//   height: 30,
-//   borderRadius: 15,
-//   backgroundColor: COLORS.primary + '14',
-//   borderWidth: 2,
-//   borderColor: '#F4F8FF',
-//   justifyContent: 'center',
-//   alignItems: 'center',
-// },
-// avatarOverflow: { backgroundColor: COLORS.primary },
-// avatarOverflowText: {
-//   fontSize: 10,
-//   fontWeight: '800',
-//   color: '#FFFFFF',
-// },
-// summaryArrow: {
-//   width: 34,
-//   height: 34,
-//   borderRadius: 17,
-//   backgroundColor: COLORS.primary,
-//   justifyContent: 'center',
-//   alignItems: 'center',
-//   shadowColor: COLORS.primary,
-//   shadowOffset: { width: 0, height: 6 },
-//   shadowOpacity: 0.35,
-//   shadowRadius: 10,
-//   elevation: 4,
-// },
-
-
-
-
-// viewAllSchedulesLink: {
-//   flexDirection: 'row',
-//   alignItems: 'center',
-//   justifyContent: 'center',
-//   gap: 6,
-//   marginTop: S.lg,
-//   paddingVertical: 14,
-//   borderRadius: R.md,
-//   backgroundColor: COLORS.primary + '0F',
-//   borderWidth: 1,
-//   borderColor: COLORS.primary + '22',
-// },
-// viewAllSchedulesText: {
-//   fontSize: 13,
-//   fontWeight: '700',
-//   color: COLORS.primary,
-// },
-// quickActionIcon: {
-//   width: 44,
-//   height: 44,
-//   borderRadius: 14,
-//   justifyContent: 'center',
-//   alignItems: 'center',
-//   marginBottom: 10,
-//   backgroundColor: '#F1F3F7',
-//   borderWidth: 1,
-//   borderColor: BORDER,
-// },
-// });
-
-// export default Dashboard;
-
-
-
-
 
 import React, {
   useRef,
@@ -1235,6 +255,16 @@ const Dashboard = () => {
     setPerformance,
   ] = useState(null);
 
+  const [
+    replacementNotifications,
+    setReplacementNotifications,
+  ] = useState([]);
+
+  const [
+    scheduleChangeNotifications,
+    setScheduleChangeNotifications,
+  ] = useState([]);
+
   const fadeAnim =
     useRef(new Animated.Value(0)).current;
 
@@ -1255,6 +285,103 @@ const Dashboard = () => {
     pendingInvites,
     setPendingInvites,
   ] = useState([]);
+
+
+  const formatScheduleDateTime = (date, time) => {
+    if (!date) return '—';
+  
+    // Avoid timezone shifting when parsing YYYY-MM-DD
+    const [year, month, day] = date.split('-').map(Number);
+  
+    const parsedDate = new Date(year, month - 1, day);
+  
+    const formattedDate = parsedDate.toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
+  
+    let formattedTime = '';
+  
+    if (time) {
+      const [hours, minutes] = time.split(':').map(Number);
+  
+      const timeDate = new Date();
+      timeDate.setHours(hours, minutes, 0, 0);
+  
+      formattedTime = timeDate.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+    }
+  
+    return formattedTime
+      ? `${formattedDate} at ${formattedTime}`
+      : formattedDate;
+  };
+  const fetchReplacementNotifications = async () => {
+    try {
+      if (!currentUser?._id) return;
+  
+      const response = await fetch(
+        `https://www.freshsweeper.com/api/notifications/user/${currentUser._id}?userType=cleaner&limit=50`
+      );
+  
+      if (!response.ok) {
+        throw new Error('Failed to fetch notifications');
+      }
+  
+      const data = await response.json();
+  
+      const notifications = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.notifications)
+          ? data.notifications
+          : [];
+  
+      // Keep existing replacement requests unchanged.
+      const replacementRequests = notifications.filter(
+        (notification) =>
+          notification?.metadata?.status ===
+            'replacement_cleaner_request' &&
+          (
+            !notification?.action_status ||
+            notification.action_status === 'pending'
+          )
+      );
+  
+      setReplacementNotifications(replacementRequests);
+  
+      // Schedule-change requests.
+      const scheduleChanges = notifications.filter(
+        (notification) => {
+          const metadata = notification?.metadata || {};
+
+          return (
+            [
+              'cleaner_manual_schedule_change',
+              'cleaner_date_change',
+            ].includes(metadata.status) &&
+            notification.status !== 'failed' &&
+            (
+              !notification.action_status ||
+              notification.action_status === 'pending'
+            )
+          );
+        }
+      );
+      
+      setScheduleChangeNotifications(scheduleChanges);
+  
+    } catch (error) {
+      console.error(
+        'Error fetching cleaner notifications:',
+        error
+      );
+    }
+  };
+
 
   /* ------------------------------- invites -------------------------------- */
 
@@ -1446,6 +573,7 @@ const Dashboard = () => {
       fetchPendingPayment(),
       fetchWeeklyEarnings(),
       fetchCleanerRatings(),
+      fetchReplacementNotifications(),
     ]);
   };
 
@@ -1746,6 +874,14 @@ const Dashboard = () => {
     <SafeAreaView
       style={styles.container}
     >
+      {showBanner && (
+      <InviteBanner
+        onAccept={handleAccept}
+        onDismiss={handleDismiss}
+        inviteCount={inviteCount}
+        propertyName={pendingInvites[0]?.property_name}
+      />
+      )}
       <StatusBar
         barStyle={
           isDark
@@ -1770,9 +906,12 @@ const Dashboard = () => {
             ],
           },
         ]}
-        contentContainerStyle={
-          styles.scrollContent
-        }
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: showBanner ? 110 : S.sm,
+          },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={
@@ -1793,7 +932,7 @@ const Dashboard = () => {
           false
         }
       >
-        {/* -------------------------------- invite banner ------------------------------- */}
+        {/* -------------------------------- invite banner -------------------------------
 
         {showBanner && (
           <InviteBanner
@@ -1811,7 +950,7 @@ const Dashboard = () => {
                 ?.property_name
             }
           />
-        )}
+        )} */}
 
         {/* -------------------------------- hero card ----------------------------- */}
 
@@ -1872,7 +1011,7 @@ const Dashboard = () => {
               color={theme.hero.foreground}
               style={styles.heroAmount}
             >
-              ${weekly_earning.toFixed(2)}
+              {currency}{weekly_earning.toFixed(2)}
             </AppText>
 
             <View style={styles.heroProgressTrack}>
@@ -1975,6 +1114,309 @@ const Dashboard = () => {
           />
         </View>
 
+        {/* ----------------------- schedule change requests ----------------------- */}
+
+          {scheduleChangeNotifications.length > 0 && (
+            <View style={styles.section}>
+              <AppSection
+                title={`Schedule Change Requests (${scheduleChangeNotifications.length})`}
+              >
+                {scheduleChangeNotifications.map((notification) => {
+                  const metadata = notification.metadata || {};
+                  const params = metadata.screen_params || {};
+                  
+                  const scheduleId =
+                    metadata.schedule_id;
+                  
+                  const propertyName =
+                    params.propertyName ||
+                    params.property_name ||
+                    params.apartmentName ||
+                    'Cleaning Property';
+
+                    const oldDate = formatScheduleDateTime(
+                      params.old_cleaning_date || params.oldCleaningDate,
+                      params.old_cleaning_time || params.oldCleaningTime
+                    );
+
+                    const newDate = formatScheduleDateTime(
+                      params.new_cleaning_date || params.newCleaningDate,
+                      params.new_cleaning_time || params.newCleaningTime
+                    );
+                  
+                  // const oldDate =
+                  //   params.old_cleaning_date ||
+                  //   params.oldCleaningDate ||
+                  //   '—';
+                  
+                  // const newDate =
+                  //   params.new_cleaning_date ||
+                  //   params.newCleaningDate ||
+                  //   '—';
+                    
+                  
+                  const oldTime =
+                    params.old_cleaning_time ||
+                    params.oldCleaningTime ||
+                    '—';
+                  
+                  const newTime =
+                    params.new_cleaning_time ||
+                    params.newCleaningTime ||
+                    '—';
+
+                  return (
+                    <AppCard
+                      key={notification._id}
+                      padding="medium"
+                      radius="medium"
+                      bordered
+                      elevated
+                      style={{ marginBottom: S.md }}
+                    >
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          marginBottom: S.md,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 44,
+                            height: 44,
+                            borderRadius: 14,
+                            backgroundColor: `${theme.status.warning}18`,
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            marginRight: S.md,
+                          }}
+                        >
+                          <MaterialCommunityIcons
+                            name="calendar-clock"
+                            size={23}
+                            color={theme.status.warning}
+                          />
+                        </View>
+
+                        <View style={{ flex: 1 }}>
+                          <AppText variant="label">
+                            Cleaning Schedule Changed
+                          </AppText>
+
+                          <AppText
+                            variant="caption"
+                            color={theme.text.secondary}
+                            style={{ marginTop: 4 }}
+                          >
+                            {propertyName}
+                          </AppText>
+                        </View>
+                      </View>
+
+                      <View
+                        style={{
+                          padding: S.md,
+                          borderRadius: R.sm,
+                          backgroundColor: theme.surface.elevated,
+                          marginBottom: S.md,
+                        }}
+                      >
+                        <AppText
+                          variant="caption"
+                          color={theme.text.secondary}
+                        >
+                          PREVIOUS SCHEDULE
+                        </AppText>
+
+                        <AppText
+                          variant="bodyMedium"
+                          style={{ marginTop: 4 }}
+                        >
+                          {oldDate}
+                        </AppText>
+
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            marginVertical: S.md,
+                          }}
+                        >
+                          <MaterialCommunityIcons
+                            name="arrow-down"
+                            size={20}
+                            color={theme.brand.primary}
+                          />
+
+                          <AppText
+                            variant="caption"
+                            color={theme.brand.primary}
+                            style={{ marginLeft: S.sm }}
+                          >
+                            PROPOSED NEW SCHEDULE
+                          </AppText>
+                        </View>
+
+                        <AppText
+                          variant="bodyMedium"
+                          style={{
+                            color: theme.status.success,
+                            fontWeight: '700',
+                          }}
+                        >
+                          {newDate}
+                        </AppText>
+                      </View>
+
+                      <AppText
+                        variant="caption"
+                        color={theme.text.secondary}
+                        style={{ marginBottom: S.md }}
+                      >
+                        Please review the proposed schedule change and
+                        confirm whether you can accommodate it.
+                      </AppText>
+
+                      <AppButton
+                        title="Review Schedule Change"
+                        icon="calendar-check"
+                        onPress={() => {
+                          navigation.navigate(
+                            ROUTES.cleaner_manual_schedule_date_change,
+                            {
+                              notificationId: notification._id,
+                              scheduleId:
+                                params.scheduleId ||
+                                metadata.scheduleId ||
+                                metadata.schedule_id,
+                              requestId:
+                                params.requestId ||
+                                metadata.requestId ||
+                                metadata.request_id,
+                              cleanerId: currentUserId,
+                              group:
+                                params.group ||
+                                metadata.group,
+                              propertyName,
+                              oldCleaningDate: oldDate,
+                              newCleaningDate: newDate,
+                              oldCleaningTime: oldTime,
+                              newCleaningTime: newTime,
+                            }
+                          );
+                        }}
+                      />
+                    </AppCard>
+                  );
+                })}
+              </AppSection>
+            </View>
+          )}
+
+         {/* ----------------------- replacement requests ----------------------- */}
+
+         {replacementNotifications.length > 0 && (
+          <View style={styles.section}>
+            <AppSection
+              title={`Replacement Requests (${replacementNotifications.length})`}
+            >
+              {replacementNotifications.map((notification) => {
+                const metadata = notification.metadata || {};
+                const params = metadata.screen_params || {};
+
+                return (
+                  <TouchableOpacity
+                    key={notification._id}
+                    activeOpacity={0.85}
+                    onPress={() => {
+                      navigation.navigate(
+                        ROUTES.cleaner_replacement_request,
+                        {
+                          notificationId: notification._id,
+                          scheduleId:
+                            params.scheduleId || metadata.schedule_id,
+                          requestId: params.requestId,
+                          cleanerId: params.cleanerId || currentUserId,
+                          oldCleaningDate: params.oldCleaningDate,
+                          newCleaningDate: params.newCleaningDate,
+                          propertyName: params.propertyName,
+                          cleaningTime: params.cleaningTime,
+                          group: params.group,
+                          replacementFee: params.replacementFee,
+                          replacedCleanerName: params.replacedCleanerName,
+                        }
+                      );
+                    }}
+                  >
+                    <AppCard
+                      padding="medium"
+                      radius="medium"
+                      bordered
+                      elevated
+                      style={{ marginBottom: S.md }}
+                    >
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 44,
+                            height: 44,
+                            borderRadius: 14,
+                            backgroundColor: `${theme.brand.primary}18`,
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            marginRight: S.md,
+                          }}
+                        >
+                          <MaterialCommunityIcons
+                            name="account-switch-outline"
+                            size={23}
+                            color={theme.brand.primary}
+                          />
+                        </View>
+
+                        <View style={{ flex: 1 }}>
+                          <AppText variant="label">
+                            {notification.title ||
+                              'Replacement Cleaning Request'}
+                          </AppText>
+
+                          <AppText
+                            variant="caption"
+                            color={theme.text.secondary}
+                            style={{ marginTop: 4 }}
+                          >
+                            {notification.message}
+                          </AppText>
+
+                          <AppText
+                            variant="caption"
+                            color={theme.brand.primary}
+                            style={{ marginTop: 8 }}
+                          >
+                            Review Request →
+                          </AppText>
+                        </View>
+
+                        <MaterialCommunityIcons
+                          name="chevron-right"
+                          size={22}
+                          color={theme.icon.default}
+                        />
+                      </View>
+                    </AppCard>
+                  </TouchableOpacity>
+                );
+              })}
+            </AppSection>
+          </View>
+        )}
+
         {/* ---------------------------- new requests --------------------------- */}
 
         {cleaning_requests.length >
@@ -2007,6 +1449,8 @@ const Dashboard = () => {
             </AppSection>
           </View>
         )}
+
+       
 
         {/* --------------------------- pending payments ------------------------ */}
 
@@ -2288,20 +1732,43 @@ const createStyles = (theme) => {
 
   return StyleSheet.create({
     /* -------------------------------- container ------------------------------- */
+    // container: {
+    //   position: 'absolute',
+    //   top: 0,
+    //   left: 0,
+    //   right: 0,
+    //   zIndex: 9999,
+    //   elevation: 20,
+    //   backgroundColor: theme.surface.elevated,
+    //   borderBottomWidth: 1,
+    //   borderBottomColor: theme.border.default,
+    //   paddingTop: 10,
+    // },
 
     container: {
       flex: 1,
-      backgroundColor:
-        theme.background.default,
+      width: '100%',
+      backgroundColor: theme.background.default,
     },
+
+    // scrollView: {
+    //   flex: 1,
+    // },
+
+    // scrollContent: {
+    //   paddingTop: S.sm,
+    //   paddingBottom: 56,
+    // },
 
     scrollView: {
       flex: 1,
+      width: '100%',
     },
-
+    
     scrollContent: {
+      flexGrow: 1,
       paddingTop: S.sm,
-      paddingBottom: 56,
+      paddingBottom: 100,
     },
 
     /* -------------------------------- loading -------------------------------- */

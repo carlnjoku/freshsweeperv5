@@ -262,7 +262,7 @@ import {
           console.log('Headers:', {
             'Content-Type': 'application/json'
           });
-          console.log('Request Body:', JSON.stringify(requestBody, null, 2));
+          
           console.log('Google User Info:', {
             email: googleUser.email,
             name: googleUser.name,
@@ -315,7 +315,7 @@ import {
           let responseData;
           try {
             responseData = await response.json();
-            console.log('Response Data:', JSON.stringify(responseData, null, 2));
+
           } catch (parseError) {
             console.error('Failed to parse JSON response:', parseError);
             const textResponse = await response.text();
@@ -638,7 +638,7 @@ import {
                 }
             };
             
-            console.log("Request body:", JSON.stringify(requestBody, null, 2));
+            
             
             const response = await fetch(endpoint, {
                 method: 'POST',

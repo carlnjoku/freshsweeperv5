@@ -1038,7 +1038,7 @@ const PhoneCapture = () => {
               )}
             </TouchableOpacity>
 
-            <TouchableOpacity
+            {/* <TouchableOpacity
               style={
                 styles.skipButton
               }
@@ -1059,7 +1059,7 @@ const PhoneCapture = () => {
               >
                 Skip for now
               </AppText>
-            </TouchableOpacity>
+            </TouchableOpacity> */}
           </Animatable.View>
 
           {/* ================================================== */}

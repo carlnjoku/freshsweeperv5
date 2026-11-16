@@ -30,7 +30,39 @@ class UserService {
     // }
     
 
-  
+  // ============================================================
+    // EMAIL VERIFICATION
+    // ============================================================
+
+    sendEmailVerification() {
+      return http.post(
+        '/api/verification/send_email_verification'
+      );
+    }
+
+    verifyEmailOTP(data) {
+      return http.post(
+        '/api/verification/verify_email_otp',
+        data
+      );
+    }
+
+    // ============================================================
+    // PHONE VERIFICATION
+    // ============================================================
+
+    sendPhoneVerification() {
+      return http.post(
+        '/api/verification/send_phone_verification'
+      );
+    }
+
+    verifyPhoneOTP(data) {
+      return http.post(
+        '/api/verification/verify_phone_otp',
+        data
+      );
+    }
   
     
     createUser(data) {
@@ -46,6 +78,12 @@ class UserService {
     updateCleanerContact(data){
       return http.put('/api/users/update_cleaner_contact', data)
     }
+    
+
+    verifyCleanerServiceArea(data) {
+      return http.put('/api/users/verify_cleaner_service_area', data);
+    }
+
     updateCleanerAbout(data){
       return http.put('/api/users/update_cleaner_aboutme', data)
     }
@@ -333,6 +371,9 @@ class UserService {
       return http.post('/api/schedules/reject_work', data);
     }
 
+    
+    
+
     getDateChangeRequest(requestId) {
       return http.get(
         `/api/schedules/date_change_request/${requestId}`
@@ -460,17 +501,17 @@ class UserService {
       );
     }
 
-    createConnectUpdateLink() {
-      return http.post(
-        '/api/stripes/update'
-      );
-    }
+    // createConnectUpdateLink() {
+    //   return http.post(
+    //     '/api/stripes/update'
+    //   );
+    // }
 
-    getCleanerPayoutSettings() {
-      return http.get(
-        '/api/stripes/payout-settings'
-      );
-    }
+    // getCleanerPayoutSettings() {
+    //   return http.get(
+    //     '/api/stripes/payout-settings'
+    //   );
+    // }
 
     getTaxReportingStatus() {
       return http.get(
@@ -485,11 +526,11 @@ class UserService {
       );
     }
 
-    createExpressDashboardLink() {
-      return http.post(
-        '/api/stripes/express-dashboard-link'
-      );
-    }
+    // createExpressDashboardLink() {
+    //   return http.post(
+    //     '/api/stripes/express-dashboard-link'
+    //   );
+    // }
 
     getTransactionBalance(currency = 'USD') {
       return http.get('/api/transactions/balance', {
@@ -604,8 +645,10 @@ class UserService {
     }
 
     sendFeedback(data){
-      return http.post('/api/feedbacks', data)
+      return http.post('/api/feedbacks/', data)
     }
+
+    
     getCleanerFeedbacks(cleanerId){
       return http.get(`/api/feedbacks/cleaner_id/${cleanerId}`)
     }
@@ -613,15 +656,31 @@ class UserService {
     
 
     // Stripe connect
-    createStripeConnectAccount(data){
-      return http.post('/api/stripes/create_connected_account', data)
+    createStripeConnectAccount(){
+      return http.post('/api/stripes/create_connected_account')
     }
+    
+    createStripeOnboardingLink() {
+      return http.post('/api/stripes/update');
+    }
+    
+    getCleanerPayoutSettings() {
+      return http.get('/api/stripes/payout-settings');
+    }
+    
+    createExpressDashboardLink() {
+      return http.post('/api/stripes/express-dashboard-link');
+    }
+
+
     getWeeklyEarning(cleanerId){
       return http.get(`/api/stripes/weekly-earnings/${cleanerId}`)
     }
-    getWeeklyEarningToDate(cleanerId){
-      return http.get(`/api/stripes/weekly-earnings-to-date/${cleanerId}`)
-    }
+    
+
+    getWeeklyEarningToDate(cleanerId) {
+      return http.get(`/api/users/weekly-earnings-to-date/${cleanerId}`);
+  }
   
     getClientSecret(){
       return http.post(`/api/stripes/create-setup-intent/`)
@@ -766,6 +825,10 @@ class UserService {
 
     cancelSchedule(schedule_id, data){
       return http.post(`/api/schedules/${schedule_id}/cancel`, data)
+    }
+
+    cancelFullSchedule(schedule_id, data){
+      return http.post(`/api/schedules/${schedule_id}/cancel-full`, data)
     }
 
     removeCleanerFromSchedule(scheduleId, data) {

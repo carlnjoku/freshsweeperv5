@@ -1469,6 +1469,7 @@ export default function MainHostStack() {
           name={ROUTES.host_edit_apt}
           component={EditProperty}
           options={{
+            headerShown: false,
             title: tSafe(
               'edit_property_title',
               'Edit Property'
@@ -1517,6 +1518,7 @@ export default function MainHostStack() {
           name={ROUTES.host_edit_checklist}
           component={EditChecklist}
           options={{
+            headerShown: false,
             title: tSafe(
               'edit_checklist_title',
               'Edit Checklist'

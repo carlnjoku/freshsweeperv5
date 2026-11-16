@@ -27,6 +27,7 @@ import ROUTES from '../../constants/routes';
 import { AuthContext } from '../../context/AuthContext';
 import { useTheme } from '../../theme';
 import userService from '../../services/connection/userService';
+import { tSafe } from '../../utils/tSafe';
 
 const API_BASE_URL = 'https://www.freshsweeper.com/api';
 
@@ -157,8 +158,14 @@ const Notification = () => {
 
         if (!showRefreshIndicator) {
           Alert.alert(
-            'Unable to Load Notifications',
-            'We could not load your notifications. Please try again.'
+            tSafe(
+              'unable_to_load_notifications_title',
+              'Unable to Load Notifications'
+            ),
+            tSafe(
+              'unable_to_load_notifications_message',
+              'We could not load your notifications. Please try again.'
+            )
           );
         }
       } finally {
@@ -274,8 +281,11 @@ const Notification = () => {
       );
 
       Alert.alert(
-        'Unable to Delete',
-        'The notification could not be deleted. Please try again.'
+        tSafe('unable_to_delete_title', 'Unable to Delete'),
+        tSafe(
+          'unable_to_delete_notification_message',
+          'The notification could not be deleted. Please try again.'
+        )
       );
     }
   }, []);
@@ -674,12 +684,6 @@ const Notification = () => {
          * ========================================================
          */
 
-        /*
-          * ========================================================
-          * HOST REPLACEMENT REQUIRED
-          * ========================================================
-          */
-
           case 'cleaner_unavailable_date_change': {
             if (currentUser?.userType !== 'host') {
               break;
@@ -704,8 +708,14 @@ const Notification = () => {
               );
 
               Alert.alert(
-                'Unable to Open Replacement',
-                'The replacement workflow information is incomplete. Please refresh your notifications and try again.'
+                tSafe(
+                  'unable_to_open_replacement_title',
+                  'Unable to Open Replacement'
+                ),
+                tSafe(
+                  'unable_to_open_replacement_message',
+                  'The replacement workflow information is incomplete. Please refresh your notifications and try again.'
+                )
               );
 
               break;
@@ -831,9 +841,15 @@ const Notification = () => {
               );
 
               Alert.alert(
-                'Unable to Check Replacement Status',
+                tSafe(
+                  'unable_to_check_replacement_status_title',
+                  'Unable to Check Replacement Status'
+                ),
                 error?.response?.data?.detail ||
-                  'We could not verify whether replacement requests have already been submitted. Please try again.'
+                  tSafe(
+                    'unable_to_check_replacement_status_message',
+                    'We could not verify whether replacement requests have already been submitted. Please try again.'
+                  )
               );
             }
 
@@ -1052,64 +1068,64 @@ const Notification = () => {
       const actionMap = {
         cleaning_request:
           currentUser?.userType === 'cleaner'
-            ? 'View Request'
-            : 'View Status',
+            ? tSafe('action_view_request', 'View Request')
+            : tSafe('action_view_status', 'View Status'),
 
-        schedule_confirmed: 'View Booking',
-        schedule_cancelled: 'View Details',
-        schedule_reminder: 'View Booking',
-        schedule_modified: 'View Changes',
-        schedule_rescheduled: 'View New Time',
+        schedule_confirmed: tSafe('action_view_booking', 'View Booking'),
+        schedule_cancelled: tSafe('action_view_details', 'View Details'),
+        schedule_reminder: tSafe('action_view_booking', 'View Booking'),
+        schedule_modified: tSafe('action_view_changes', 'View Changes'),
+        schedule_rescheduled: tSafe('action_view_new_time', 'View New Time'),
 
-        cleaning_started: 'View Progress',
-        cleaning_completed: 'View Completion',
-        cleaning_delayed: 'View Details',
-        cleaner_on_the_way: 'Track Cleaner',
+        cleaning_started: tSafe('action_view_progress', 'View Progress'),
+        cleaning_completed: tSafe('action_view_completion', 'View Completion'),
+        cleaning_delayed: tSafe('action_view_details', 'View Details'),
+        cleaner_on_the_way: tSafe('action_track_cleaner', 'Track Cleaner'),
 
-        system_alert: 'View Details',
+        system_alert: tSafe('action_view_details', 'View Details'),
 
-        payment_received: 'View Details',
-        payment_pending: 'View Status',
-        payment_failed: 'Retry Payment',
-        payment_refunded: 'View Refund',
+        payment_received: tSafe('action_view_details', 'View Details'),
+        payment_pending: tSafe('action_view_status', 'View Status'),
+        payment_failed: tSafe('action_retry_payment', 'Retry Payment'),
+        payment_refunded: tSafe('action_view_refund', 'View Refund'),
 
-        rating_received: 'View Rating',
-        review_received: 'Read Review',
+        rating_received: tSafe('action_view_rating', 'View Rating'),
+        review_received: tSafe('action_read_review', 'Read Review'),
 
-        account_verified: 'View Profile',
-        profile_approved: 'View Profile',
-        document_expiring: 'Update Documents',
+        account_verified: tSafe('action_view_profile', 'View Profile'),
+        profile_approved: tSafe('action_view_profile', 'View Profile'),
+        document_expiring: tSafe('action_update_documents', 'Update Documents'),
 
-        cleaner_clocked_in: 'Track Schedule',
-        upcoming_schedule_reminder: 'View Details',
-        cleaner_accepted_schedule: 'View Schedule',
+        cleaner_clocked_in: tSafe('action_track_schedule', 'Track Schedule'),
+        upcoming_schedule_reminder: tSafe('action_view_details', 'View Details'),
+        cleaner_accepted_schedule: tSafe('action_view_schedule', 'View Schedule'),
 
-        payment_confirmed: 'View Receipt',
-        payment_confirmed_cleaner: 'View Payment',
+        payment_confirmed: tSafe('action_view_receipt', 'View Receipt'),
+        payment_confirmed_cleaner: tSafe('action_view_payment', 'View Payment'),
 
-        payment_released: 'View Earnings',
-        payment_reminder: 'Make Payment',
-        automatic_payment_approved: 'View Details',
+        payment_released: tSafe('action_view_earnings', 'View Earnings'),
+        payment_reminder: tSafe('action_make_payment', 'Make Payment'),
+        automatic_payment_approved: tSafe('action_view_details', 'View Details'),
 
-        cleaner_finished_cleaning: 'View Completion',
+        cleaner_finished_cleaning: tSafe('action_view_completion', 'View Completion'),
 
-        platform_cleaner_invited: 'View Property',
-        cleaner_date_change: 'Review Change',
+        platform_cleaner_invited: tSafe('action_view_property', 'View Property'),
+        cleaner_date_change: tSafe('action_review_change', 'Review Change'),
         cleaner_manual_schedule_change:
-          'Review Change',
+          tSafe('action_review_change', 'Review Change'),
 
         replacement_cleaner_request:
-          'Review Request',
+          tSafe('action_review_request', 'Review Request'),
 
         cleaner_unavailable_date_change:
-          'Find Replacement',
+          tSafe('action_find_replacement', 'Find Replacement'),
 
-        inventory_low: 'View Inventory',
+        inventory_low: tSafe('action_view_inventory', 'View Inventory'),
       };
 
       return (
         actionMap[effectiveType] ||
-        'View Details'
+        tSafe('action_view_details', 'View Details')
       );
     },
     [currentUser?.userType, getNotificationType]
@@ -1123,13 +1139,13 @@ const Notification = () => {
 
   const formatTimeAgo = useCallback((dateString) => {
     if (!dateString) {
-      return 'Recently';
+      return tSafe('time_recently', 'Recently');
     }
 
     const date = new Date(dateString);
 
     if (Number.isNaN(date.getTime())) {
-      return 'Recently';
+      return tSafe('time_recently', 'Recently');
     }
 
     const now = new Date();
@@ -1139,25 +1155,28 @@ const Notification = () => {
     );
 
     if (diffInSeconds < 60) {
-      return 'Just now';
+      return tSafe('time_just_now', 'Just now');
     }
 
     if (diffInSeconds < 3600) {
-      return `${Math.floor(
-        diffInSeconds / 60
-      )}m ago`;
+      return tSafe(
+        'time_minutes_ago',
+        '{{n}}m ago'
+      ).replace('{{n}}', String(Math.floor(diffInSeconds / 60)));
     }
 
     if (diffInSeconds < 86400) {
-      return `${Math.floor(
-        diffInSeconds / 3600
-      )}h ago`;
+      return tSafe(
+        'time_hours_ago',
+        '{{n}}h ago'
+      ).replace('{{n}}', String(Math.floor(diffInSeconds / 3600)));
     }
 
     if (diffInSeconds < 604800) {
-      return `${Math.floor(
-        diffInSeconds / 86400
-      )}d ago`;
+      return tSafe(
+        'time_days_ago',
+        '{{n}}d ago'
+      ).replace('{{n}}', String(Math.floor(diffInSeconds / 86400)));
     }
 
     return date.toLocaleDateString();
@@ -1176,15 +1195,18 @@ const Notification = () => {
         style={styles.deleteButton}
         onPress={() => {
           Alert.alert(
-            'Delete Notification',
-            'Are you sure you want to delete this notification?',
+            tSafe('delete_notification_title', 'Delete Notification'),
+            tSafe(
+              'delete_notification_message',
+              'Are you sure you want to delete this notification?'
+            ),
             [
               {
-                text: 'Cancel',
+                text: tSafe('cancel', 'Cancel'),
                 style: 'cancel',
               },
               {
-                text: 'Delete',
+                text: tSafe('delete', 'Delete'),
                 style: 'destructive',
                 onPress: () =>
                   handleDelete(notificationId),
@@ -1200,7 +1222,7 @@ const Notification = () => {
         />
 
         <Text style={styles.deleteText}>
-          Delete
+          {tSafe('delete', 'Delete')}
         </Text>
       </TouchableOpacity>
     ),
@@ -1269,7 +1291,8 @@ const Notification = () => {
                   style={styles.title}
                   numberOfLines={1}
                 >
-                  {item?.title || 'Notification'}
+                  {item?.title ||
+                    tSafe('notification_default_title', 'Notification')}
                 </Text>
 
                 {unread && (
@@ -1287,7 +1310,7 @@ const Notification = () => {
                         styles.unreadBadgeText
                       }
                     >
-                      NEW
+                      {tSafe('new_badge', 'NEW')}
                     </Text>
                   </View>
                 )}
@@ -1298,7 +1321,10 @@ const Notification = () => {
                 numberOfLines={3}
               >
                 {item?.message ||
-                  'You have a new notification.'}
+                  tSafe(
+                    'notification_default_message',
+                    'You have a new notification.'
+                  )}
               </Text>
 
               <View
@@ -1424,7 +1450,10 @@ const Notification = () => {
         />
   
         <Text style={styles.loadingText}>
-          Loading notifications...
+          {tSafe(
+            'loading_notifications',
+            'Loading notifications...'
+          )}
         </Text>
       </View>
     );
@@ -1442,17 +1471,6 @@ const Notification = () => {
         barStyle={isDark ? 'light-content' : 'dark-content'}
         backgroundColor={theme.background.default}
       />
-      
-      {/* <StatusBar
-        barStyle={
-          isDark
-            ? 'light-content'
-            : 'dark-content'
-        }
-        backgroundColor={
-          theme.background.default
-        }
-      /> */}
 
       {/* ======================================================
           HEADER
@@ -1462,11 +1480,14 @@ const Notification = () => {
         <View style={styles.headerTop}>
           <View style={styles.titleContainer}>
             <Text style={styles.headerTitle}>
-              Notifications
+              {tSafe('notifications_title', 'Notifications')}
             </Text>
 
             <Text style={styles.headerSubtitle}>
-              Stay up to date with your activity
+              {tSafe(
+                'notifications_subtitle',
+                'Stay up to date with your activity'
+              )}
             </Text>
           </View>
 
@@ -1515,10 +1536,21 @@ const Notification = () => {
         <View style={styles.controlsRow}>
           <View style={styles.statsContainer}>
             <Text style={styles.statsText}>
-              {filteredNotifications.length}{' '}
               {filteredNotifications.length === 1
-                ? 'notification'
-                : 'notifications'}
+                ? tSafe(
+                    'notification_count_one',
+                    '{{count}} notification'
+                  ).replace(
+                    '{{count}}',
+                    String(filteredNotifications.length)
+                  )
+                : tSafe(
+                    'notification_count_other',
+                    '{{count}} notifications'
+                  ).replace(
+                    '{{count}}',
+                    String(filteredNotifications.length)
+                  )}
             </Text>
 
             {unreadCount > 0 && (
@@ -1550,7 +1582,13 @@ const Notification = () => {
                     },
                   ]}
                 >
-                  {unreadCount} unread
+                  {tSafe(
+                    'unread_count_label',
+                    '{{count}} unread'
+                  ).replace(
+                    '{{count}}',
+                    String(unreadCount)
+                  )}
                 </Text>
               </View>
             )}
@@ -1572,7 +1610,10 @@ const Notification = () => {
                 <Text
                   style={styles.markAllText}
                 >
-                  Mark all read
+                  {tSafe(
+                    'mark_all_read',
+                    'Mark all read'
+                  )}
                 </Text>
               </TouchableOpacity>
             )}
@@ -1612,8 +1653,8 @@ const Notification = () => {
                 ]}
               >
                 {showUnreadOnly
-                  ? 'Unread'
-                  : 'All'}
+                  ? tSafe('filter_unread', 'Unread')
+                  : tSafe('filter_all', 'All')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -1670,14 +1711,26 @@ const Notification = () => {
 
             <Text style={styles.emptyText}>
               {showUnreadOnly
-                ? 'You’re all caught up'
-                : 'No notifications yet'}
+                ? tSafe(
+                    'all_caught_up',
+                    "You're all caught up"
+                  )
+                : tSafe(
+                    'no_notifications_yet',
+                    'No notifications yet'
+                  )}
             </Text>
 
             <Text style={styles.emptySubtext}>
               {showUnreadOnly
-                ? 'There are no unread notifications right now.'
-                : 'When something important happens, your notifications will appear here.'}
+                ? tSafe(
+                    'all_caught_up_subtitle',
+                    'There are no unread notifications right now.'
+                  )
+                : tSafe(
+                    'no_notifications_subtitle',
+                    'When something important happens, your notifications will appear here.'
+                  )}
             </Text>
 
             {showUnreadOnly &&
@@ -1692,7 +1745,10 @@ const Notification = () => {
                   <Text
                     style={styles.emptyActionText}
                   >
-                    View all notifications
+                    {tSafe(
+                      'view_all_notifications',
+                      'View all notifications'
+                    )}
                   </Text>
 
                   <MaterialCommunityIcons

@@ -34,7 +34,6 @@ import userService from './services/connection/userService';
 import { WebSocketProvider } from './context/WebsocketContext';
 import { STRIPE_PUBLIC_SECRET_KEY } from './env';
 import { useNotification } from './hooks/useNotification';
-import COLORS from './constants/colors';
 import { ThemeProvider } from './theme';
 import { useTheme } from './theme';
 import { StatusBar } from 'expo-status-bar';
@@ -136,10 +135,32 @@ export default function App() {
         setReady(true); // ⚠️ IMPORTANT so app doesn't hang
         return;
       }
-
+   
       console.log("My copies", data);
 
       loadTranslations(data); // 🔥 inject into i18n
+
+      console.log('========== LANGUAGE DEBUG ==========');
+      console.log('Translation records:', data.length);
+      console.log('Sample translation:', data[0]);
+      console.log(
+        'English resources:',
+        Object.keys(i18n.getResourceBundle('en', 'translation') || {}).length
+      );
+
+      console.log(
+        'French resources:',
+        Object.keys(i18n.getResourceBundle('fr', 'translation') || {}).length
+      );
+
+      console.log(
+        'Spanish resources:',
+        Object.keys(i18n.getResourceBundle('es', 'translation') || {}).length
+      );
+
+      console.log('Current language:', i18n.language);
+
+      console.log('====================================');
 
       setReady(true); // ✅ IMPORTANT
     } catch (err) {
@@ -373,7 +394,7 @@ function AppNavigationWrapper() {
         onStateChange={(state) => {
           console.log(
             '🧭 Navigation state changed:',
-            JSON.stringify(state, null, 2)
+            // JSON.stringify(state, null, 2)
           );
         }}
       >

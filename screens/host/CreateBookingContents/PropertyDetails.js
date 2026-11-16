@@ -194,117 +194,6 @@ export default function PropertyDetails({
     }
   }, []);
 
-  // Memoize checkApartmentChecklist function
-  // const checkApartmentChecklist = useCallback(async (apartmentId) => {
-  //   if (!apartmentId) return;
-    
-  //   setCheckingChecklist(true);
-  //   try {
-  //     const apartmentResponse = await userService.getApartmentById(apartmentId);
-  //     const apartment = apartmentResponse.data;
-      
-  //     console.log("[PropertyDetails] Apartment data:", {
-  //       id: apartment._id,
-  //       checklists: apartment.checklists,
-  //       default_checklist: apartment.default_checklist
-  //     });
-      
-  //     let newChecklistStatus = {
-  //       hasChecklist: false,
-  //       checklistId: null,
-  //       checklistName: null,
-  //       checklistTasks: []
-  //     };
-      
-  //     let formDataUpdates = {
-  //       checklists: apartment.checklists || [],
-  //       default_checklist: apartment.default_checklist || null,
-  //       checklistId: null,
-  //       checklistName: null,
-  //       checklistTasks: []
-  //     };
-      
-  //     // Check if apartment has checklists
-  //     if (apartment.checklists && apartment.checklists.length > 0) {
-  //       const checklist = apartment.default_checklist 
-  //         ? apartment.checklists.find(c => c._id === apartment.default_checklist)
-  //         : apartment.checklists[0];
-        
-  //       if (checklist) {
-  //         newChecklistStatus = {
-  //           hasChecklist: true,
-  //           checklistId: checklist._id,
-  //           checklistName: checklist.checklistName,
-  //           checklistTasks: checklist.checklist?.tasks || []
-  //         };
-          
-  //         formDataUpdates = {
-  //           ...formDataUpdates,
-  //           checklistId: checklist._id,
-  //           checklistName: checklist.checklistName,
-  //           checklistTasks: checklist.checklist?.tasks || []
-  //         };
-  //       }
-  //     }
-      
-  //     // Update checklist status
-  //     setChecklistStatus(newChecklistStatus);
-      
-  //     // Update form data in a single batch
-  //     setFormData(prev => ({
-  //       ...prev,
-  //       ...formDataUpdates
-  //     }));
-      
-  //   } catch (error) {
-  //     console.error('Error checking checklist:', error);
-  //     setChecklistStatus({
-  //       hasChecklist: false,
-  //       checklistId: null,
-  //       checklistName: null,
-  //       checklistTasks: []
-  //     });
-  //   } finally {
-  //     setCheckingChecklist(false);
-  //   }
-  // }, []); // Empty dependency array since we don't use external dependencies
-
-  // Memoize handleApartmentChange
-  // const handleApartmentChange = useCallback((apartment) => {
-  //   if (!apartment) return;
-    
-  //   const cleaningFee = calculateCleaningPrice(apartment.roomDetails);
-  //   const cleaningTime = calculateRoomCleaningTime(apartment.roomDetails);
-
-  //   const updatedFormData = {
-  //     address: apartment.address,
-  //     aptId: apartment._id,
-  //     apartment_name: apartment.apt_name,
-  //     apartment_latitude: apartment.latitude,
-  //     apartment_longitude: apartment.longitude,
-  //     selected_apt_room_type_and_size: apartment.roomDetails,
-  //     regular_cleaning_fee: cleaningFee,
-  //     regular_cleaning_time: cleaningTime,
-  //     total_cleaning_fee: cleaningFee,
-  //     total_cleaning_time: cleaningTime,
-  //     expected_cleaners: 1,
-  //     group_task: false,
-  //     checklists: apartment.checklists || [],
-  //     default_checklist: apartment.default_checklist || null,
-  //     checklistId: null,
-  //     checklistName: null,
-  //     checklistTasks: []
-  //   };
-    
-  //   // Update form data
-  //   setFormData(updatedFormData);
-    
-  //   // Notify parent that property changed
-  //   if (onPropertyChange) {
-  //     onPropertyChange(updatedFormData);
-  //   }
-  // }, [setFormData, onPropertyChange]);
-
 
   const handleApartmentChange = useCallback((apartment) => {
     if (!apartment) return;
@@ -354,7 +243,6 @@ export default function PropertyDetails({
   
     console.log(
       '[PropertyDetails] Selected property form data:',
-      JSON.stringify(updatedFormData, null, 2)
     );
   
     setFormData(updatedFormData);

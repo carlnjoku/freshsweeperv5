@@ -560,6 +560,7 @@ import {
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import COLORS from '../../constants/colors';
 import { tSafe } from '../../utils/tSafe';
 
@@ -567,6 +568,8 @@ const FeedbackModal = ({
   onSubmit,
   onClose,
   feedbackTo,
+  cleanerName,
+  cleanerAvatar,
   onInputFocus,
   onInputBlur,
 }) => {
@@ -662,14 +665,49 @@ const FeedbackModal = ({
       <View style={styles.modalOverlay}>
         <View style={styles.modalCard}>
           {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>{tSafe('rate_cleaner', 'Rate Cleaner')}</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Ionicons name="close" size={24} color="#666" />
-            </TouchableOpacity>
-          </View>
+          {/* Header */}
+            <View style={styles.header}>
+              <View style={styles.cleanerProfile}>
+              <View style={styles.cleanerAvatarContainer}>
+                  {cleanerAvatar ? (
+                    <Image
+                      source={{ uri: cleanerAvatar }}
+                      style={styles.cleanerAvatar}
+                      contentFit="cover"
+                      transition={200}
+                    />
+                  ) : (
+                    <View style={styles.defaultAvatar}>
+                      <Ionicons
+                        name="person"
+                        size={30}
+                        color="#8E8E93"
+                      />
+                    </View>
+                  )}
+                </View>
 
-          <View style={styles.divider} />
+                <View style={styles.headerTextContainer}>
+                  <Text style={styles.headerTitle}>
+                    {tSafe('rate_cleaner', 'Rate Cleaner')}
+                  </Text>
+
+                  <Text style={styles.cleanerName} numberOfLines={1}>
+                    {cleanerName || tSafe('cleaner', 'Cleaner')}
+                  </Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                onPress={onClose}
+                style={styles.closeButton}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="close" size={24} color="#666" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.divider} />
 
           {/* Category Ratings */}
           <View style={styles.categoriesContainer}>
@@ -954,6 +992,85 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     width: '45%',
+  },
+  headerTextContainer: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  
+  cleanerProfile: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minWidth: 0,
+    marginRight: 12,
+  },
+  
+  cleanerAvatar: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    marginRight: 14,
+    backgroundColor: '#F2F2F7',
+  },
+  
+  headerTextContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    minWidth: 0,
+  },
+  
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1C1C1E',
+  },
+  
+  cleanerName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.primary,
+    marginTop: 4,
+  },
+  
+  closeButton: {
+    padding: 6,
+    alignSelf: 'flex-start',
+  },
+  cleanerName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.primary,
+    marginTop: 4,
+  },
+
+  cleanerAvatarContainer: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    overflow: 'hidden',
+    marginRight: 14,
+    backgroundColor: '#F2F2F7',
+  },
+  
+  cleanerAvatar: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 29,
+  },
+  
+  defaultAvatar: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 29,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F2F2F7',
   },
 });
 

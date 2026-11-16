@@ -584,71 +584,108 @@ export default function Review({
     );
 
   /*
-   * ============================================================
-   * FORMAT DATE
-   * ============================================================
-   */
+ * ============================================================
+ * FORMAT DATE
+ * ============================================================
+ */
 
-  const formatCleaningDate =
-    () => {
+const formatCleaningDate = () => {
+  const rawDate = formData?.cleaning_date;
+
+  if (
+    rawDate === null ||
+    rawDate === undefined ||
+    rawDate === ''
+  ) {
+    return tSafe(
+      'not_selected',
+      'Not selected'
+    );
+  }
+
+  try {
+    let parsed;
+
+    // Handle JavaScript Date objects
+    if (rawDate instanceof Date) {
+      parsed = moment(rawDate);
+    }
+
+    // Handle timestamps
+    else if (
+      typeof rawDate === 'number' ||
+      (typeof rawDate === 'string' &&
+        /^\d{10,13}$/.test(rawDate.trim()))
+    ) {
+      parsed = moment(Number(rawDate));
+    }
+
+    else {
+      const dateStr = String(rawDate).trim();
+
+      // Handle ISO dates and timestamps:
+      // 2026-11-17
+      // 2026-11-17T00:00:00.000Z
       if (
-        !formData?.cleaning_date
+        /^\d{4}-\d{2}-\d{2}/.test(dateStr)
       ) {
-        return tSafe(
-          'not_selected',
-          'Not selected'
+        const dateOnly = dateStr.substring(0, 10);
+
+        parsed = moment(
+          dateOnly,
+          'YYYY-MM-DD',
+          true
         );
       }
 
-      try {
-        let dateStr =
-          formData.cleaning_date;
-
-        if (
-          typeof dateStr !==
-          'string'
-        ) {
-          dateStr = String(
-            dateStr
-          );
-        }
-
-        if (
-          dateStr.includes('T')
-        ) {
-          dateStr =
-            dateStr.split('T')[0];
-        }
-
-        const parsed =
-          moment(
-            dateStr,
+      // Handle other common date formats
+      else {
+        parsed = moment(
+          dateStr,
+          [
             'YYYY-MM-DD',
-            true
-          );
-
-        if (!parsed.isValid()) {
-          return tSafe(
-            'invalid_date',
-            'Invalid Date'
-          );
-        }
-
-        return parsed.format(
-          'ddd, MMM D'
-        );
-      } catch (error) {
-        console.error(
-          'Review: Error formatting date:',
-          error
-        );
-
-        return tSafe(
-          'invalid_date',
-          'Invalid Date'
+            'MM/DD/YYYY',
+            'M/D/YYYY',
+            'DD-MM-YYYY',
+            'MMM D, YYYY',
+            'MMMM D, YYYY',
+            'ddd MMM DD YYYY',
+            'ddd, MMM D, YYYY',
+          ],
+          true
         );
       }
-    };
+    }
+
+    if (!parsed || !parsed.isValid()) {
+      console.error(
+        'Review: Invalid cleaning date:',
+        rawDate,
+        'Type:',
+        typeof rawDate
+      );
+
+      return tSafe(
+        'invalid_date',
+        'Invalid Date'
+      );
+    }
+
+    return parsed.format('ddd, MMM D');
+
+  } catch (error) {
+    console.error(
+      'Review: Error formatting date:',
+      error,
+      rawDate
+    );
+
+    return tSafe(
+      'invalid_date',
+      'Invalid Date'
+    );
+  }
+};
 
   /*
    * ============================================================

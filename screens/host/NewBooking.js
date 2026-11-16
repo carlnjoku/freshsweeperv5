@@ -486,10 +486,6 @@ const NewBooking = ({
       formData.regular_cleaning,
     ]);
 
-  console.log(
-    'Print the schedule',
-    formData
-  );
 
   /**
    * New host-selection schedule creation flow.

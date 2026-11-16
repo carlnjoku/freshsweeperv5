@@ -926,7 +926,9 @@ import AppText from '../../../ui/AppText';
 const { width } = Dimensions.get('window');
 
 // Maximum permitted distance from the property: 100 meters.
-const DISTANCE_THRESHOLD_KM = 0.1;
+// const DISTANCE_THRESHOLD_KM = 0.1;
+
+const DISTANCE_THRESHOLD_KM = 2 * 1.609344; // 3.218688 km
 
 const ClockIn = ({ route }) => {
   const { schedule, cleaner } = route.params;

@@ -13,7 +13,7 @@ export default function InviteGate() {
   const inviteToken = route?.params?.inviteToken;
   
   const [processing, setProcessing] = useState(false);
-  console.log('InviteGate mounted, params:', route.params);
+  // console.log('InviteGate mounted, params:', route.params);
   useEffect(() => {
     if (isLoading) return; // Wait for auth to hydrate
     if (!inviteToken) return;

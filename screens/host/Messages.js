@@ -672,18 +672,21 @@ export default function Messages({
 
               const newLastMessage = {
                 text: displayText,
-
+              
                 originalText:
                   data.text,
-
+              
                 sender:
                   data.sender_id,
-
+              
                 createdAt:
                   data.created_at,
-
+              
                 image:
                   data.image,
+              
+                details:
+                  data.details || null,
               };
 
               const isFromOther =
@@ -914,6 +917,28 @@ export default function Messages({
   };
 
   // ---------------------------------------------------------------------------
+// NORMALIZE CONVERSATION SCHEDULE
+// Supports old and new message document structures
+// ---------------------------------------------------------------------------
+
+const getConversationSchedule = (conversation) => {
+  // New message structure
+  const selectedSchedule =
+    conversation?.lastMessage?.details?.selected_schedule ||
+    conversation?.last_message?.details?.selected_schedule ||
+    conversation?.details?.selected_schedule;
+
+  // Support both nested and legacy schedule structures
+  return (
+    conversation?.schedule?.schedule ||
+    conversation?.schedule ||
+    selectedSchedule?.schedule ||
+    selectedSchedule ||
+    {}
+  );
+};
+
+  // ---------------------------------------------------------------------------
   // UNREAD COUNT
   // ---------------------------------------------------------------------------
 
@@ -946,9 +971,11 @@ export default function Messages({
         const name =
           `${firstName} ${lastName}`.trim();
 
-        const apartment =
-          conversation.schedule
-            ?.apartment_name || '';
+          const schedule =
+          getConversationSchedule(conversation);
+        
+          const apartment =
+            schedule?.apartment_name || '';
 
         const normalizedSearch =
           searchQuery
@@ -983,9 +1010,11 @@ export default function Messages({
           selectedFilter ===
           'scheduled'
         ) {
+          const schedule =
+            getConversationSchedule(conversation);
+
           matchesFilter =
-            !!conversation.schedule
-              ?.cleaning_date;
+            !!schedule?.cleaning_date;
         }
 
         return (
@@ -1015,13 +1044,18 @@ export default function Messages({
         item.unreadCount || 0
       );
 
-    const cleaningDate =
-      item.schedule
-        ?.cleaning_date;
-
-    const cleaningTime =
-      item.schedule
-        ?.cleaning_time;
+      const schedule =
+      getConversationSchedule(item);
+    
+      const cleaningDate =
+        schedule?.cleaning_date;
+      
+      const cleaningTime =
+        schedule?.cleaning_time;
+      
+      const apartmentName =
+        schedule?.apartment_name ||
+        'No property assigned';
 
     let scheduleText =
       'No schedule';
@@ -1170,14 +1204,10 @@ export default function Messages({
               />
 
               <Text
-                style={
-                  styles.propertyText
-                }
+                style={styles.propertyText}
                 numberOfLines={1}
               >
-                {item.schedule
-                  ?.apartment_name ||
-                  'No property assigned'}
+                {apartmentName}
               </Text>
             </View>
 

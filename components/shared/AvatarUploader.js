@@ -40,9 +40,9 @@ export default function UploadImage(props) {
         console.log(userInfo._id)
         setUserDetails(userInfo)
 
-        console.log("EEEEEEEEEEEEEEEEE")
-        // console.log(userInfo)
-        console.log("EEEEEEEEEEEEEEEEE")
+        // console.log("EEEEEEEEEEEEEEEEE")
+        // // console.log(userInfo)
+        // console.log("EEEEEEEEEEEEEEEEE")
 
         // console.log(business_info)
   

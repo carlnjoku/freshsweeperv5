@@ -1,0 +1,10 @@
+Starting project at /Users/carl/Projects/expo/freshsweeperv5
+Starting Metro Bundler
+warning: Bundler cache is empty, rebuilding (this may take a minute)
+The following packages should be updated for best compatibility with the installed expo version:
+  react-native-webview@13.17.0 - expected version: 13.12.5
+  eslint-config-expo@55.0.1 - expected version: ~8.0.1
+  typescript@6.0.3 - expected version: ^5.3.3
+Your project may not work correctly until you install the expected versions of the packages.
+Waiting on http://localhost:8082
+Logs for your project will appear below.

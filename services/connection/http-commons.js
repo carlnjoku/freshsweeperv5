@@ -91,7 +91,7 @@ const BASE_URLS = {
   prod: 'https://www.freshsweeper.com',
 };
 
-const ENV = process.env.REACT_APP_ENV || 'local';
+const ENV = process.env.REACT_APP_ENV || 'prod';
 
 const http = axios.create({
   baseURL: BASE_URLS[ENV],
@@ -127,80 +127,7 @@ http.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// ---- Response Interceptor with Refresh ----
-// http.interceptors.response.use(
-//   (response) => response,
-//   async (error) => {
-//     const originalRequest = error.config;
 
-//     if (error.response?.status === 401 && !originalRequest._retry) {
-//       if (isRefreshing) {
-//         // If a refresh is already in progress, queue this request
-//         return new Promise((resolve, reject) => {
-//           failedQueue.push({ resolve, reject });
-//         })
-//           .then((token) => {
-//             originalRequest.headers.Authorization = `Bearer ${token}`;
-//             return http(originalRequest);
-//           })
-//           .catch((err) => Promise.reject(err));
-//       }
-
-//       originalRequest._retry = true;
-//       isRefreshing = true;
-
-//       try {
-//         const refreshToken = await getRefreshToken();
-//         if (!refreshToken) {
-//           throw new Error('No refresh token available');
-//         }
-
-//         // Call refresh endpoint
-//         const response = await axios.post(
-//           `${BASE_URLS[ENV]}/api/auth/refresh`,
-//           { refresh_token: refreshToken }
-//         );
-
-//         console.log('🔄 Refresh response:', response.data);
-
-//         const newAccessToken = response.data.access_token;
-//         if (!newAccessToken) {
-//           throw new Error('No access token in refresh response');
-//         }
-
-//         // Store the new access token (keep refresh token unchanged)
-//         await setTokens(newAccessToken, refreshToken);
-//         console.log('✅ Tokens stored');
-
-//         // Verify we can retrieve it again
-//         const retrieved = await getAccessToken();
-//         console.log('🔍 Retrieved token after storage:', retrieved ? retrieved.substring(0, 30) + '...' : 'null');
-
-//         // Update the failed request with new token
-//         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-//         console.log('📤 Retry headers:', originalRequest.headers);
-
-//         // Process queued requests
-//         processQueue(null, newAccessToken);
-
-//         // Retry the original request
-//         return http(originalRequest);
-//       } catch (refreshError) {
-//         console.error('Refresh failed:', refreshError);
-//         // Clear all tokens and force logout
-//         await clearTokens();
-//         await AsyncStorage.removeItem('@storage_Key'); // clear user data too
-//         processQueue(refreshError, null);
-//         // You can navigate to login screen here using a navigation ref
-//         return Promise.reject(refreshError);
-//       } finally {
-//         isRefreshing = false;
-//       }
-//     }
-
-//     return Promise.reject(error);
-//   }
-// );
 
 http.interceptors.response.use(
   (response) => response,
@@ -285,6 +212,3 @@ http.interceptors.response.use(
 );
 
 export default http;
-
-
-

@@ -1694,7 +1694,7 @@ export default function Checklist() {
           CHECKLIST DETAILS MODAL
       =========================================================== */}
 
-      <Modal
+      {/* <Modal
         visible={modalVisible}
         transparent
         animationType="slide"
@@ -1702,6 +1702,15 @@ export default function Checklist() {
           closeModal
         }
         statusBarTranslucent
+      > */}
+
+      <Modal
+        visible={modalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={closeModal}
+        statusBarTranslucent={false}
+        hardwareAccelerated
       >
         <View
           style={
@@ -1796,19 +1805,18 @@ export default function Checklist() {
                 </View>
 
                 {/* MODAL BODY */}
-
                 <ScrollView
-                  style={
-                    styles.modalContent
-                  }
-                  contentContainerStyle={
-                    styles.modalContentContainer
-                  }
-                  showsVerticalScrollIndicator={
-                    false
-                  }
+                  style={styles.modalContent}
+                  contentContainerStyle={styles.modalContentContainer}
+                  showsVerticalScrollIndicator
+                  nestedScrollEnabled={true}
+                  scrollEnabled={true}
                   keyboardShouldPersistTaps="handled"
+                  removeClippedSubviews={false}
                 >
+
+
+                
                   {/* OVERVIEW */}
 
                   <View
@@ -3077,23 +3085,42 @@ const createStyles = (theme) =>
 
     detailModalOverlay: {
       flex: 1,
-      backgroundColor:
-        theme.overlay,
-      justifyContent:
-        "flex-end",
+      backgroundColor: theme.overlay,
+      justifyContent: "flex-end",
+      paddingTop: Platform.OS === "android" ? 12 : 0,
     },
 
+    // detailModalContainer: {
+    //   backgroundColor: theme.surface.elevated,
+    //   borderTopLeftRadius: 26,
+    //   borderTopRightRadius: 26,
+    
+    //   height: Platform.OS === "android"
+    //     ? "98%"
+    //     : "92%",
+    
+    //   maxHeight: Platform.OS === "android"
+    //     ? "98%"
+    //     : "92%",
+    
+    //   minHeight: 0,
+    
+    //   overflow: "hidden",
+    
+    //   borderWidth: 1,
+    //   borderColor: theme.border.default,
+    // },
+
     detailModalContainer: {
-      backgroundColor:
-        theme.surface.elevated,
+      backgroundColor: theme.surface.elevated,
       borderTopLeftRadius: 26,
       borderTopRightRadius: 26,
-      maxHeight: "92%",
-      minHeight: "60%",
-      overflow: "hidden",
+      height: Platform.OS === 'android' ? '98%' : '92%',
+      maxHeight: Platform.OS === 'android' ? '98%' : '92%',
+      minHeight: 0,
+      overflow: 'hidden',
       borderWidth: 1,
-      borderColor:
-        theme.border.default,
+      borderColor: theme.border.default,
     },
 
     detailModalHeader: {
@@ -3163,16 +3190,29 @@ const createStyles = (theme) =>
       marginLeft: 10,
     },
 
+    // modalContent: {
+    //   flex: 1,
+    //   minHeight: 0,
+    //   backgroundColor: theme.background.default,
+    // },
+
+    // modalContentContainer: {
+    //   paddingHorizontal: 18,
+    //   paddingVertical: 18,
+    //   paddingBottom: 28,
+    // },
     modalContent: {
       flex: 1,
-      backgroundColor:
-        theme.background.default,
+      minHeight: 0,
+      width: '100%',
+      backgroundColor: theme.background.default,
     },
-
+    
     modalContentContainer: {
       paddingHorizontal: 18,
-      paddingVertical: 18,
-      paddingBottom: 28,
+      paddingTop: 18,
+      paddingBottom: 50,
+      flexGrow: 1,
     },
 
     modalSection: {
@@ -3480,15 +3520,16 @@ const createStyles = (theme) =>
     modalFooter: {
       paddingHorizontal: 18,
       paddingTop: 12,
+    
       paddingBottom:
         Platform.OS === "ios"
           ? 24
-          : 16,
+          : 20,
+    
       borderTopWidth: 1,
-      borderTopColor:
-        theme.divider,
-      backgroundColor:
-        theme.surface.elevated,
+      borderTopColor: theme.divider,
+    
+      backgroundColor: theme.surface.elevated,
     },
 
     modalActionButton: {

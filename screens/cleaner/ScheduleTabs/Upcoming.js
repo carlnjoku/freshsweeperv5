@@ -50,82 +50,64 @@ export default function Upcoming({
    * - cancelled cleaner assignments
    * - schedules whose cleaning time has passed
    */
-  const filteredSchedules =
-    useMemo(() => {
-      if (!schedules) {
-        return [];
+  const filteredSchedules = useMemo(() => {
+    if (!schedules) {
+      return [];
+    }
+  
+    return schedules.filter((item) => {
+      const cleanerId = String(currentUserId);
+    
+      const scheduleStatus = String(
+        item?.status || ''
+      ).toLowerCase();
+    
+      if (scheduleStatus === 'cancelled') {
+        return false;
       }
-
-      return schedules.filter(
-        (item) => {
-          /*
-           * Check if schedule is cancelled.
-           */
-          const isScheduleCancelled =
-            item.status
-              ?.toLowerCase() ===
-            'cancelled';
-
-          /*
-           * Find this cleaner's assignment.
-           */
-          const assignedToForCleaner =
-            item.assignedTo?.find(
-              (cleaner) =>
-                cleaner.cleanerId ===
-                currentUserId
-            );
-
-          /*
-           * Check if this cleaner's
-           * assignment is cancelled.
-           */
-          const isUserAssignmentCancelled =
-            assignedToForCleaner
-              ?.status
-              ?.toLowerCase() ===
-            'cancelled';
-
-          const isCancelled =
-            isScheduleCancelled ||
-            isUserAssignmentCancelled;
-
-          /*
-           * Exclude cancelled jobs.
-           */
-          if (isCancelled) {
-            return false;
-          }
-
-          /*
-           * Check if cleaning time has passed.
-           */
-          const { status } =
-            getClockInStatus(
-              item.schedule
-                .cleaning_date,
-              item.schedule
-                .cleaning_time
-            );
-
-          /*
-           * Exclude past jobs.
-           */
-          if (
-            status === 'past'
-          ) {
-            return false;
-          }
-
-          return true;
+    
+      const assignedToForCleaner = item.assignedTo?.find(
+        (assignment) => {
+          return (
+            String(assignment?.cleanerId || '') === cleanerId ||
+            String(assignment?.host_removed_cleaner_id || '') === cleanerId ||
+            String(assignment?.last_cancelled_cleaner_id || '') === cleanerId
+          );
         }
       );
-    }, [
-      schedules,
-      currentUserId,
-    ]);
-
-
+    
+      const assignmentStatus = String(
+        assignedToForCleaner?.status || ''
+      ).toLowerCase();
+    
+      const isReplacementPending =
+        assignmentStatus === 'replacement_required' &&
+        (
+          String(assignedToForCleaner?.host_removed_cleaner_id || '') === cleanerId ||
+          String(assignedToForCleaner?.last_cancelled_cleaner_id || '') === cleanerId
+        );
+    
+      // Replacement-pending schedules must remain visible,
+      // even when their scheduled start time has passed.
+      if (isReplacementPending) {
+        return true;
+      }
+    
+      if (assignmentStatus === 'cancelled') {
+        return false;
+      }
+    
+      const { status } = getClockInStatus(
+        item.schedule.cleaning_date,
+        item.schedule.cleaning_time
+      );
+    
+      return status !== 'past';
+    });
+  }, [
+    schedules,
+    currentUserId,
+  ]);
   /*
    * ---------------------------------------------------------
    * RENDER SCHEDULE
@@ -157,41 +139,46 @@ export default function Upcoming({
     /*
      * Check cancellations again for safety.
      */
-    const isScheduleCancelled =
-      item.status
-        ?.toLowerCase() ===
-      'cancelled';
+    const cleanerId = String(currentUserId);
 
-    const assignedToForCleaner =
-      item.assignedTo?.find(
-        (cleaner) =>
-          cleaner.cleanerId ===
-          currentUserId
+    const assignedToForCleaner = item.assignedTo?.find(
+      (assignment) => {
+        return (
+          String(assignment?.cleanerId || '') === cleanerId ||
+          String(assignment?.host_removed_cleaner_id || '') === cleanerId ||
+          String(assignment?.last_cancelled_cleaner_id || '') === cleanerId
+        );
+      }
+    );
+
+    const isReplacementPending =
+      assignedToForCleaner?.status?.toLowerCase() ===
+        'replacement_required' &&
+      (
+        String(assignedToForCleaner?.host_removed_cleaner_id || '') === cleanerId ||
+        String(assignedToForCleaner?.last_cancelled_cleaner_id || '') === cleanerId
       );
 
+    const isScheduleCancelled =
+      item.status?.toLowerCase() === 'cancelled';
+
     const isUserAssignmentCancelled =
-      assignedToForCleaner
-        ?.status
-        ?.toLowerCase() ===
-      'cancelled';
+      assignedToForCleaner?.status?.toLowerCase() === 'cancelled';
 
     const isCancelled =
-      isScheduleCancelled ||
-      isUserAssignmentCancelled;
+      isScheduleCancelled || isUserAssignmentCancelled;
 
     const finalCanClockIn =
       canClockIn &&
-      !isCancelled;
+      !isCancelled &&
+      !isReplacementPending;
 
     return (
       <UpcomingScheduleItem
         item={item}
-        canClockIn={
-          finalCanClockIn
-        }
-        clockInStatus={
-          clockInStatus
-        }
+        canClockIn={finalCanClockIn}
+        clockInStatus={clockInStatus}
+        isReplacementPending={isReplacementPending}
       />
     );
   };

@@ -7,7 +7,7 @@ import moment from 'moment';
 export const fetchDashboardData = async (currentUserId) => {
   try {
     const currentTime = moment().format('YYYY-MM-DD HH:mm:ss');
-    alert("Hey")
+    
     
     // Fetch all data in parallel
     const [

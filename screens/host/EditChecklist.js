@@ -1998,12 +1998,12 @@ const createStyles = (theme) =>
       alignItems: 'center',
       minHeight:
         Platform.OS === 'ios'
-          ? 92
-          : 68,
+          ? 110
+          : 110,
       paddingTop:
         Platform.OS === 'ios'
-          ? 22
-          : 0,
+          ? 50
+          : 30,
       paddingHorizontal: 14,
       backgroundColor:
         theme.surface.elevated,

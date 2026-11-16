@@ -242,7 +242,6 @@ export default function Properties({ navigation }) {
   const fetchProperties = async () => {
     try {
       const response = await userService.getApartment(currentUserId);
-      console.log("mmmmm", JSON.stringify(response.data, null, 2));
       setProperties(response.data);
     } catch (error) {
       console.log(error);

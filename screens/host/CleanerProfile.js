@@ -321,13 +321,11 @@ export default function CleanerProfile({ navigation, route }) {
             }
           }
         };
-        console.log("expoinfo...........");
-        console.log(JSON.stringify(expo_pn, null, 2));
+   
 
         userService.sendCleaningRequestPushNotification(expo_pn)
           .then(response => {
             const res = response.data;
-            console.log(res);
             console.log("Message sent");
           });
 
@@ -347,8 +345,7 @@ export default function CleanerProfile({ navigation, route }) {
     userService.getUserCompletedJobs(selectedUserId)
       .then(response => {
         const res = response.data;
-        console.log("syyyyyyy");
-        console.log(res);
+  
         setCompletedSchedules(res);
         console.log("syyyyyyy");
       });

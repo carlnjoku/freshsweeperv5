@@ -18,6 +18,9 @@
     "preview": {
       "distribution": "internal",
       "channel": "preview",
+      "android": {
+        "buildType": "apk"
+      },
       "env": {
         "EXPO_PUBLIC_EAS_PROJECT_ID": "0a73df93-2859-4fa7-80e0-5e306a76fcc1"
       }
@@ -36,8 +39,8 @@
   "submit": {
     "production": {
       "ios": {
-        "appleId": "syldiaz@optonline.net",
-        "ascAppId": "6776689404"
+        "appleId": "flavoursoft@yahoo.com",
+        "ascAppId": "6834956313" 
       }
     }
   }
