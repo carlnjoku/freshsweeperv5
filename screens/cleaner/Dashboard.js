@@ -1,9 +1,9 @@
-
 import React, {
   useRef,
   useEffect,
   useContext,
   useState,
+  useMemo,
 } from 'react';
 
 import {
@@ -33,6 +33,7 @@ import {
 import {
   useNavigation,
   useFocusEffect,
+  useRoute,
 } from '@react-navigation/native';
 
 import ROUTES from '../../constants/routes';
@@ -52,7 +53,8 @@ import NewRequestsSummaryCard from '../../components/cleaner/NewRequestSummaryCa
 
 import { tSafe } from '../../utils/tSafe';
 
-import UpcomingScheduleListItem from '../../components/shared/UpcomingScheduleListItem';
+import UpcomingScheduleItem from '../../components/shared/UpcomingScheduleItem';
+import { getClockInStatus } from '../../utils/clockInHelper';
 
 import { useTheme } from '../../theme';
 
@@ -185,6 +187,8 @@ const Dashboard = () => {
 
   const styles = createStyles(theme);
 
+  const route = useRoute();
+
   const [firstname, setFirstname] = useState('');
   const [lastname, setLastname] = useState('');
   const [email, setEmail] = useState('');
@@ -286,94 +290,358 @@ const Dashboard = () => {
     setPendingInvites,
   ] = useState([]);
 
-
   const formatScheduleDateTime = (date, time) => {
     if (!date) return '—';
-  
+
     // Avoid timezone shifting when parsing YYYY-MM-DD
     const [year, month, day] = date.split('-').map(Number);
-  
+
     const parsedDate = new Date(year, month - 1, day);
-  
+
     const formattedDate = parsedDate.toLocaleDateString('en-US', {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
     });
-  
+
     let formattedTime = '';
-  
+
     if (time) {
       const [hours, minutes] = time.split(':').map(Number);
-  
+
       const timeDate = new Date();
       timeDate.setHours(hours, minutes, 0, 0);
-  
+
       formattedTime = timeDate.toLocaleTimeString('en-US', {
         hour: '2-digit',
         minute: '2-digit',
         hour12: true,
       });
     }
-  
+
     return formattedTime
       ? `${formattedDate} at ${formattedTime}`
       : formattedDate;
   };
+
+  // Find the schedule associated with a notification.
+  const getNotificationSchedule = (notification) => {
+    const metadata = notification?.metadata || {};
+    const params = metadata.screen_params || {};
+
+    const scheduleId =
+      params.scheduleId ||
+      params.schedule_id ||
+      metadata.scheduleId ||
+      metadata.schedule_id;
+
+    if (!scheduleId) return null;
+
+    return upcoming_schedule.find(
+      (schedule) =>
+        String(schedule._id || schedule.id) === String(scheduleId)
+    );
+  };
+
+  // Hide a schedule-change notification once the proposed
+  // date and time have actually been applied to the schedule.
+  const isScheduleChangeCompleted = (notification) => {
+    const schedule = getNotificationSchedule(notification);
+
+    // If the schedule is unavailable, keep the notification visible.
+    if (!schedule) return false;
+
+    const metadata = notification?.metadata || {};
+    const params = metadata.screen_params || {};
+
+    const proposedDate =
+      params.new_cleaning_date ||
+      params.newCleaningDate;
+
+    const proposedTime =
+      params.new_cleaning_time ||
+      params.newCleaningTime;
+
+    const currentDate =
+      schedule.cleaning_date ||
+      schedule.cleaningDate;
+
+    const currentTime =
+      schedule.cleaning_time ||
+      schedule.cleaningTime;
+
+    if (!proposedDate || !currentDate) return false;
+
+    const normalizeDate = (value) =>
+      String(value).slice(0, 10);
+
+    const normalizeTime = (value) =>
+      value ? String(value).slice(0, 5) : '';
+
+    const dateMatches =
+      normalizeDate(currentDate) === normalizeDate(proposedDate);
+
+    const timeMatches =
+      !proposedTime ||
+      normalizeTime(currentTime) === normalizeTime(proposedTime);
+
+    return dateMatches && timeMatches;
+  };
+
+  const hasCleanerApplied = (request, cleanerId) => {
+    if (!request || !cleanerId) return false;
+  
+    const data =
+      request?.schedule?.schedule ||
+      request?.schedule ||
+      request;
+  
+    if (data.hasApplied === true) return true;
+    if (data.applied === true) return true;
+    if (data.myApplication) return true;
+    if (data.appliedAt) return true;
+  
+    const arrays = [
+      data.appliedCleaners,
+      data.applicants,
+      data.applications,
+      data.interestedCleaners,
+      data.assignedTo,        // ← covers "accepted" on many backends
+      data.assignments,       // ← alternate name
+      data.cleaners,          // ← fallback
+    ];
+  
+    const match = (a) =>
+      String(
+        a?.cleanerId || a?.cleaner_id || a?.userId || a?._id || a
+      ) === String(cleanerId);
+  
+    return arrays.some(
+      (arr) => Array.isArray(arr) && arr.some(match)
+    );
+  };
+
+
+
+  // A request is "open" only when its schedule status is literally "open".
+  // Handles both the fully nested (schedule.schedule.status) and
+  // flattened (schedule.status) response shapes.
+  const getRequestScheduleStatus = (request) => {
+    if (!request) return '';
+
+    return String(
+      request?.schedule?.schedule?.status ||
+      request?.schedule?.status ||
+      ''
+    )
+      .trim()
+      .toLowerCase();
+  };
+
+  const isOpenRequest = (request) =>
+    getRequestScheduleStatus(request) === 'open';
+
+  const isReplacementCompleted = (notification) => {
+    const metadata = notification?.metadata || {};
+    const params = metadata.screen_params || {};
+
+    const requestId =
+      params.requestId ||
+      params.request_id ||
+      metadata.requestId ||
+      metadata.request_id;
+
+    const group = params.group || metadata.group;
+
+    const schedule = getNotificationSchedule(notification);
+
+    // A missing schedule does not prove the request is completed.
+    if (!schedule) return false;
+
+    const workflows = Array.isArray(schedule.replacementWorkflows)
+      ? schedule.replacementWorkflows
+      : [];
+
+    // Prefer an exact request match.
+    // Only fall back to group matching when there is no requestId.
+    const workflow = requestId
+      ? workflows.find((item) =>
+          String(item.requestId || item.request_id || item._id) ===
+          String(requestId)
+        )
+      : workflows.find(
+          (item) => group && String(item.group) === String(group)
+        );
+
+    const completedStatuses = [
+      'completed',
+      'assigned',
+      'replacement_assigned',
+      'accepted',
+      'fulfilled',
+    ];
+
+    if (
+      workflow &&
+      completedStatuses.includes(
+        String(workflow.status || '').toLowerCase()
+      )
+    ) {
+      return true;
+    }
+
+    // Only consider schedule-level assignment completion when
+    // the schedule explicitly identifies this request.
+    if (
+      requestId &&
+      schedule.replacementRequestId &&
+      String(schedule.replacementRequestId) === String(requestId) &&
+      schedule.replacementAssignedAt
+    ) {
+      return true;
+    }
+
+    // Check the affected group assignment.
+    const assignments = Array.isArray(schedule.assignedTo)
+      ? schedule.assignedTo
+      : [];
+
+    const assignment = assignments.find(
+      (item) => group && String(item.group) === String(group)
+    );
+
+    if (
+      assignment?.replacementRequestId &&
+      requestId &&
+      String(assignment.replacementRequestId) === String(requestId) &&
+      assignment?.replacementAssignedAt
+    ) {
+      return true;
+    }
+
+    return false;
+  };
+
+  // These are the notifications that should actually be displayed.
+  const visibleScheduleChangeNotifications =
+    scheduleChangeNotifications.filter(
+      (notification) => !isScheduleChangeCompleted(notification)
+    );
+
+  const visibleReplacementNotifications =
+    replacementNotifications.filter(
+      (notification) => !isReplacementCompleted(notification)
+    );
+
+  // Open requests only — used for the "New Requests" summary.
+  // MUST live above the `if (loading)` early return, otherwise React
+  // sees a different number of hooks between the loading render and the
+  // loaded render and throws "Rendered more hooks than during the previous render".
+  const openCleaningRequests = useMemo(
+    () =>
+      Array.isArray(cleaning_requests)
+        ? cleaning_requests.filter(
+            (r) =>
+              isOpenRequest(r) &&
+              !hasCleanerApplied(r, currentUserId)
+          )
+        : [],
+    [cleaning_requests, currentUserId]
+  );
   const fetchReplacementNotifications = async () => {
     try {
       if (!currentUser?._id) return;
-  
+
       const response = await fetch(
         `https://www.freshsweeper.com/api/notifications/user/${currentUser._id}?userType=cleaner&limit=50`
       );
-  
+
       if (!response.ok) {
         throw new Error('Failed to fetch notifications');
       }
-  
+
       const data = await response.json();
-  
+
       const notifications = Array.isArray(data)
         ? data
         : Array.isArray(data?.notifications)
           ? data.notifications
           : [];
-  
-      // Keep existing replacement requests unchanged.
-      const replacementRequests = notifications.filter(
-        (notification) =>
-          notification?.metadata?.status ===
-            'replacement_cleaner_request' &&
-          (
-            !notification?.action_status ||
-            notification.action_status === 'pending'
-          )
-      );
-  
+
+      const isNotificationActive = (notification) => {
+        if (
+          notification.action_status &&
+          notification.action_status !== 'pending'
+        ) {
+          return false;
+        }
+
+        if (notification.status === 'failed') {
+          return false;
+        }
+
+        if (notification.expiresAt) {
+          const expiresAt = new Date(notification.expiresAt);
+
+          if (
+            !Number.isNaN(expiresAt.getTime()) &&
+            expiresAt.getTime() <= Date.now()
+          ) {
+            return false;
+          }
+        }
+
+        return true;
+      };
+
+      const replacementRequests = notifications.filter((notification) => {
+        if (
+          notification?.metadata?.status !== 'replacement_cleaner_request'
+        ) {
+          return false;
+        }
+
+        // Do not display requests that have already been handled.
+        if (
+          notification.action_status &&
+          notification.action_status !== 'pending'
+        ) {
+          return false;
+        }
+
+        // Do not display failed notifications.
+        if (notification.status === 'failed') {
+          return false;
+        }
+
+        // Do not display expired requests.
+        if (notification.expiresAt) {
+          const expiresAt = new Date(notification.expiresAt);
+
+          if (
+            !Number.isNaN(expiresAt.getTime()) &&
+            expiresAt.getTime() <= Date.now()
+          ) {
+            return false;
+          }
+        }
+
+        return true;
+      });
+
       setReplacementNotifications(replacementRequests);
-  
+
       // Schedule-change requests.
       const scheduleChanges = notifications.filter(
-        (notification) => {
-          const metadata = notification?.metadata || {};
-
-          return (
-            [
-              'cleaner_manual_schedule_change',
-              'cleaner_date_change',
-            ].includes(metadata.status) &&
-            notification.status !== 'failed' &&
-            (
-              !notification.action_status ||
-              notification.action_status === 'pending'
-            )
-          );
-        }
+        (notification) =>
+          [
+            'cleaner_manual_schedule_change',
+            'cleaner_date_change',
+          ].includes(notification?.metadata?.status) &&
+          isNotificationActive(notification)
       );
-      
+
       setScheduleChangeNotifications(scheduleChanges);
-  
     } catch (error) {
       console.error(
         'Error fetching cleaner notifications:',
@@ -381,7 +649,6 @@ const Dashboard = () => {
       );
     }
   };
-
 
   /* ------------------------------- invites -------------------------------- */
 
@@ -580,8 +847,12 @@ const Dashboard = () => {
   useFocusEffect(
     React.useCallback(() => {
       fetchAllData();
-    }, [currentUserId])
+    }, [currentUserId, route.params?.refresh])
   );
+
+  
+  
+  
 
   const fetchUser = async () => {
     try {
@@ -663,23 +934,60 @@ const Dashboard = () => {
     }
   };
 
-  const fetchRequests =
-    async () => {
-      try {
-        await userService
-          .getMyCleaningRequest(
-            currentUserId
-          )
-          .then((response) => {
-            setCleaningRequests(
-              response.data
-            );
-          });
-      } catch (e) {
-        console.log(e);
-      }
-    };
+  // const fetchRequests =
+  //   async () => {
+  //     try {
+  //       await userService
+  //         .getMyCleaningRequest(
+  //           currentUserId
+  //         )
+  //         .then((response) => {
+  //           setCleaningRequests(
+  //             response.data
+  //           );
+  //         });
+  //     } catch (e) {
+  //       console.log(e);
+  //     }
+  //   };
 
+  const fetchRequests = async () => {
+    try {
+      const response = await userService.getMyCleaningRequest(currentUserId);
+      const data = response.data || [];
+  
+      const open = data.filter(isOpenRequest);
+      const visible = data.filter(
+        (r) => isOpenRequest(r) && !hasCleanerApplied(r, currentUserId)
+      );
+  
+      console.log(
+        '[Dashboard] total:', data.length,
+        'open:', open.length,
+        'visible after filter:', visible.length
+      );
+  
+      // Dump the shape of a request that is still "open" after the filter
+      if (visible.length > 0) {
+        const s = visible[0];
+        console.log('[Dashboard] surviving open request:', {
+          topKeys: Object.keys(s),
+          scheduleKeys: s?.schedule ? Object.keys(s.schedule) : null,
+          nestedKeys: s?.schedule?.schedule ? Object.keys(s.schedule.schedule) : null,
+          status:
+            s?.schedule?.schedule?.status ??
+            s?.schedule?.status,
+          assignedTo:
+            s?.schedule?.schedule?.assignedTo ??
+            s?.schedule?.assignedTo,
+        });
+      }
+  
+      setCleaningRequests(data);
+    } catch (e) {
+      console.log(e);
+    }
+  };
   const fetchPendingPayment =
     async () => {
       try {
@@ -868,6 +1176,63 @@ const Dashboard = () => {
     pending_payment.length >
       0;
 
+  /* -------------------- future upcoming schedules (cleaner) ----------------- */
+
+  // Only future schedules belong in the "Upcoming" section.
+  // A schedule is "future" if:
+  //   • it has a valid date/time
+  //   • it isn't host-cancelled
+  //   • its clock-in status is anything except 'past'
+  const futureUpcomingSchedules = upcoming_schedule.filter((s) => {
+    if (!s?.schedule?.cleaning_date || !s?.schedule?.cleaning_time) {
+      return false;
+    }
+
+    if (String(s.status || '').toLowerCase() === 'cancelled') {
+      return false;
+    }
+
+    const clockIn = getClockInStatus(
+      s.schedule.cleaning_date,
+      s.schedule.cleaning_time
+    );
+
+    return clockIn.status !== 'past';
+  });
+
+  const nextSchedule = futureUpcomingSchedules[0] || null;
+
+  const nextScheduleClockInStatus = nextSchedule?.schedule
+    ? getClockInStatus(
+        nextSchedule.schedule.cleaning_date,
+        nextSchedule.schedule.cleaning_time
+      )
+    : { status: 'unknown', canClockIn: false, message: '' };
+
+  const cleanerIdForReplacement = String(currentUserId);
+
+  const nextScheduleAssignment =
+    nextSchedule?.assignedTo?.find((assignment) => {
+      return (
+        String(assignment?.cleanerId || '') === cleanerIdForReplacement ||
+        String(assignment?.host_removed_cleaner_id || '') === cleanerIdForReplacement ||
+        String(assignment?.last_cancelled_cleaner_id || '') === cleanerIdForReplacement
+      );
+    }) || null;
+
+  // After the component change in step 1, past + replacement schedules
+  // are hidden anyway. This flag only matters for FUTURE replacement-pending
+  // schedules — those still show the replacement panel and hide clock-in.
+  const nextScheduleIsReplacementPending =
+    nextScheduleAssignment?.status?.toLowerCase() === 'replacement_required' &&
+    (
+      String(nextScheduleAssignment?.host_removed_cleaner_id || '') === cleanerIdForReplacement ||
+      String(nextScheduleAssignment?.last_cancelled_cleaner_id || '') === cleanerIdForReplacement
+    );
+
+  const nextScheduleCanClockIn =
+    nextScheduleClockInStatus?.canClockIn === true;
+
   /* ---------------------------------- render ------------------------------- */
 
   return (
@@ -875,13 +1240,14 @@ const Dashboard = () => {
       style={styles.container}
     >
       {showBanner && (
-      <InviteBanner
-        onAccept={handleAccept}
-        onDismiss={handleDismiss}
-        inviteCount={inviteCount}
-        propertyName={pendingInvites[0]?.property_name}
-      />
+        <InviteBanner
+          onAccept={handleAccept}
+          onDismiss={handleDismiss}
+          inviteCount={inviteCount}
+          propertyName={pendingInvites[0]?.property_name}
+        />
       )}
+
       <StatusBar
         barStyle={
           isDark
@@ -932,26 +1298,6 @@ const Dashboard = () => {
           false
         }
       >
-        {/* -------------------------------- invite banner -------------------------------
-
-        {showBanner && (
-          <InviteBanner
-            onAccept={
-              handleAccept
-            }
-            onDismiss={
-              handleDismiss
-            }
-            inviteCount={
-              inviteCount
-            }
-            propertyName={
-              pendingInvites[0]
-                ?.property_name
-            }
-          />
-        )} */}
-
         {/* -------------------------------- hero card ----------------------------- */}
 
         <AppCard
@@ -1056,7 +1402,6 @@ const Dashboard = () => {
             </View>
           </View>
         </AppCard>
-  
 
         {/* -------------------------------- stat pills ---------------------------- */}
 
@@ -1100,228 +1445,224 @@ const Dashboard = () => {
 
           <StatPill
             icon="calendar-clock"
-            value={
-              upcoming_schedule.length
-            }
-            label={tSafe(
-              'upcoming',
-              'Upcoming'
-            )}
-            color={
-              theme.brand.primary
-            }
+            value={futureUpcomingSchedules.length}
+            label={tSafe('upcoming', 'Upcoming')}
+            color={theme.brand.primary}
             styles={styles}
           />
         </View>
 
         {/* ----------------------- schedule change requests ----------------------- */}
 
-          {scheduleChangeNotifications.length > 0 && (
-            <View style={styles.section}>
-              <AppSection
-                title={`Schedule Change Requests (${scheduleChangeNotifications.length})`}
-              >
-                {scheduleChangeNotifications.map((notification) => {
-                  const metadata = notification.metadata || {};
-                  const params = metadata.screen_params || {};
-                  
-                  const scheduleId =
-                    metadata.schedule_id;
-                  
-                  const propertyName =
-                    params.propertyName ||
-                    params.property_name ||
-                    params.apartmentName ||
-                    'Cleaning Property';
+        {visibleScheduleChangeNotifications.length > 0 && (
+          <View style={styles.section}>
+            <AppSection
+              title={tSafe(
+                'schedule_change_requests_title',
+                'Schedule Change Requests ({{count}})'
+              ).replace(
+                '{{count}}',
+                String(visibleScheduleChangeNotifications.length)
+              )}
+            >
+              {visibleScheduleChangeNotifications.map((notification) => {
+                const metadata = notification.metadata || {};
+                const params = metadata.screen_params || {};
 
-                    const oldDate = formatScheduleDateTime(
-                      params.old_cleaning_date || params.oldCleaningDate,
-                      params.old_cleaning_time || params.oldCleaningTime
-                    );
+                const scheduleId =
+                  metadata.schedule_id;
 
-                    const newDate = formatScheduleDateTime(
-                      params.new_cleaning_date || params.newCleaningDate,
-                      params.new_cleaning_time || params.newCleaningTime
-                    );
-                  
-                  // const oldDate =
-                  //   params.old_cleaning_date ||
-                  //   params.oldCleaningDate ||
-                  //   '—';
-                  
-                  // const newDate =
-                  //   params.new_cleaning_date ||
-                  //   params.newCleaningDate ||
-                  //   '—';
-                    
-                  
-                  const oldTime =
-                    params.old_cleaning_time ||
-                    params.oldCleaningTime ||
-                    '—';
-                  
-                  const newTime =
-                    params.new_cleaning_time ||
-                    params.newCleaningTime ||
-                    '—';
+                const propertyName =
+                  params.propertyName ||
+                  params.property_name ||
+                  params.apartmentName ||
+                  tSafe('cleaning_property_fallback', 'Cleaning Property');
 
-                  return (
-                    <AppCard
-                      key={notification._id}
-                      padding="medium"
-                      radius="medium"
-                      bordered
-                      elevated
-                      style={{ marginBottom: S.md }}
+                const oldDate = formatScheduleDateTime(
+                  params.old_cleaning_date || params.oldCleaningDate,
+                  params.old_cleaning_time || params.oldCleaningTime
+                );
+
+                const newDate = formatScheduleDateTime(
+                  params.new_cleaning_date || params.newCleaningDate,
+                  params.new_cleaning_time || params.newCleaningTime
+                );
+
+                const oldTime =
+                  params.old_cleaning_time ||
+                  params.oldCleaningTime ||
+                  '—';
+
+                const newTime =
+                  params.new_cleaning_time ||
+                  params.newCleaningTime ||
+                  '—';
+
+                return (
+                  <AppCard
+                    key={notification._id}
+                    padding="medium"
+                    radius="medium"
+                    bordered
+                    elevated
+                    style={{ marginBottom: S.md }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        marginBottom: S.md,
+                      }}
                     >
+                      <View
+                        style={{
+                          width: 44,
+                          height: 44,
+                          borderRadius: 14,
+                          backgroundColor: `${theme.status.warning}18`,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          marginRight: S.md,
+                        }}
+                      >
+                        <MaterialCommunityIcons
+                          name="calendar-clock"
+                          size={23}
+                          color={theme.status.warning}
+                        />
+                      </View>
+
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="label">
+                          {tSafe('cleaning_schedule_changed', 'Cleaning Schedule Changed')}
+                        </AppText>
+
+                        <AppText
+                          variant="caption"
+                          color={theme.text.secondary}
+                          style={{ marginTop: 4 }}
+                        >
+                          {propertyName}
+                        </AppText>
+                      </View>
+                    </View>
+
+                    <View
+                      style={{
+                        padding: S.md,
+                        borderRadius: R.sm,
+                        backgroundColor: theme.surface.elevated,
+                        marginBottom: S.md,
+                      }}
+                    >
+                      <AppText
+                        variant="caption"
+                        color={theme.text.secondary}
+                      >
+                        {tSafe('previous_schedule', 'PREVIOUS SCHEDULE')}
+                      </AppText>
+
+                      <AppText
+                        variant="bodyMedium"
+                        style={{ marginTop: 4 }}
+                      >
+                        {oldDate}
+                      </AppText>
+
                       <View
                         style={{
                           flexDirection: 'row',
                           alignItems: 'center',
-                          marginBottom: S.md,
+                          marginVertical: S.md,
                         }}
                       >
-                        <View
-                          style={{
-                            width: 44,
-                            height: 44,
-                            borderRadius: 14,
-                            backgroundColor: `${theme.status.warning}18`,
-                            justifyContent: 'center',
-                            alignItems: 'center',
-                            marginRight: S.md,
-                          }}
-                        >
-                          <MaterialCommunityIcons
-                            name="calendar-clock"
-                            size={23}
-                            color={theme.status.warning}
-                          />
-                        </View>
+                        <MaterialCommunityIcons
+                          name="arrow-down"
+                          size={20}
+                          color={theme.brand.primary}
+                        />
 
-                        <View style={{ flex: 1 }}>
-                          <AppText variant="label">
-                            Cleaning Schedule Changed
-                          </AppText>
-
-                          <AppText
-                            variant="caption"
-                            color={theme.text.secondary}
-                            style={{ marginTop: 4 }}
-                          >
-                            {propertyName}
-                          </AppText>
-                        </View>
-                      </View>
-
-                      <View
-                        style={{
-                          padding: S.md,
-                          borderRadius: R.sm,
-                          backgroundColor: theme.surface.elevated,
-                          marginBottom: S.md,
-                        }}
-                      >
                         <AppText
                           variant="caption"
-                          color={theme.text.secondary}
+                          color={theme.brand.primary}
+                          style={{ marginLeft: S.sm }}
                         >
-                          PREVIOUS SCHEDULE
-                        </AppText>
-
-                        <AppText
-                          variant="bodyMedium"
-                          style={{ marginTop: 4 }}
-                        >
-                          {oldDate}
-                        </AppText>
-
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            marginVertical: S.md,
-                          }}
-                        >
-                          <MaterialCommunityIcons
-                            name="arrow-down"
-                            size={20}
-                            color={theme.brand.primary}
-                          />
-
-                          <AppText
-                            variant="caption"
-                            color={theme.brand.primary}
-                            style={{ marginLeft: S.sm }}
-                          >
-                            PROPOSED NEW SCHEDULE
-                          </AppText>
-                        </View>
-
-                        <AppText
-                          variant="bodyMedium"
-                          style={{
-                            color: theme.status.success,
-                            fontWeight: '700',
-                          }}
-                        >
-                          {newDate}
+                          {tSafe('proposed_new_schedule', 'PROPOSED NEW SCHEDULE')}
                         </AppText>
                       </View>
 
                       <AppText
-                        variant="caption"
-                        color={theme.text.secondary}
-                        style={{ marginBottom: S.md }}
-                      >
-                        Please review the proposed schedule change and
-                        confirm whether you can accommodate it.
-                      </AppText>
-
-                      <AppButton
-                        title="Review Schedule Change"
-                        icon="calendar-check"
-                        onPress={() => {
-                          navigation.navigate(
-                            ROUTES.cleaner_manual_schedule_date_change,
-                            {
-                              notificationId: notification._id,
-                              scheduleId:
-                                params.scheduleId ||
-                                metadata.scheduleId ||
-                                metadata.schedule_id,
-                              requestId:
-                                params.requestId ||
-                                metadata.requestId ||
-                                metadata.request_id,
-                              cleanerId: currentUserId,
-                              group:
-                                params.group ||
-                                metadata.group,
-                              propertyName,
-                              oldCleaningDate: oldDate,
-                              newCleaningDate: newDate,
-                              oldCleaningTime: oldTime,
-                              newCleaningTime: newTime,
-                            }
-                          );
+                        variant="bodyMedium"
+                        style={{
+                          color: theme.status.success,
+                          fontWeight: '700',
                         }}
-                      />
-                    </AppCard>
-                  );
-                })}
-              </AppSection>
-            </View>
-          )}
+                      >
+                        {newDate}
+                      </AppText>
+                    </View>
 
-         {/* ----------------------- replacement requests ----------------------- */}
+                    <AppText
+                      variant="caption"
+                      color={theme.text.secondary}
+                      style={{ marginBottom: S.md }}
+                    >
+                      {tSafe(
+                        'review_schedule_change_prompt',
+                        'Please review the proposed schedule change and confirm whether you can accommodate it.'
+                      )}
+                    </AppText>
 
-         {replacementNotifications.length > 0 && (
+                    <AppButton
+                      title={tSafe('review_schedule_change', 'Review Schedule Change')}
+                      icon="calendar-check"
+                      onPress={() => {
+                        navigation.navigate(
+                          ROUTES.cleaner_manual_schedule_date_change,
+                          {
+                            notificationId: notification._id,
+                            scheduleId:
+                              params.scheduleId ||
+                              metadata.scheduleId ||
+                              metadata.schedule_id,
+                            requestId:
+                              params.requestId ||
+                              metadata.requestId ||
+                              metadata.request_id,
+                            cleanerId: currentUserId,
+                            group:
+                              params.group ||
+                              metadata.group,
+                            propertyName,
+                            oldCleaningDate: oldDate,
+                            newCleaningDate: newDate,
+                            oldCleaningTime: oldTime,
+                            newCleaningTime: newTime,
+                          }
+                        );
+                      }}
+                    />
+                  </AppCard>
+                );
+              })}
+            </AppSection>
+          </View>
+        )}
+
+        {/* ----------------------- replacement requests ----------------------- */}
+
+        {visibleReplacementNotifications.length > 0 && (
           <View style={styles.section}>
             <AppSection
-              title={`Replacement Requests (${replacementNotifications.length})`}
+              title={tSafe(
+                'replacement_requests_title',
+                'Replacement Requests ({{count}})'
+              ).replace(
+                '{{count}}',
+                String(visibleReplacementNotifications.length)
+              )}
             >
-              {replacementNotifications.map((notification) => {
+              {visibleReplacementNotifications.map((notification) => {
                 const metadata = notification.metadata || {};
                 const params = metadata.screen_params || {};
 
@@ -1383,7 +1724,10 @@ const Dashboard = () => {
                         <View style={{ flex: 1 }}>
                           <AppText variant="label">
                             {notification.title ||
-                              'Replacement Cleaning Request'}
+                              tSafe(
+                                'replacement_cleaning_request',
+                                'Replacement Cleaning Request'
+                              )}
                           </AppText>
 
                           <AppText
@@ -1399,7 +1743,7 @@ const Dashboard = () => {
                             color={theme.brand.primary}
                             style={{ marginTop: 8 }}
                           >
-                            Review Request →
+                            {tSafe('review_request_arrow', 'Review Request →')}
                           </AppText>
                         </View>
 
@@ -1418,30 +1762,34 @@ const Dashboard = () => {
         )}
 
         {/* ---------------------------- new requests --------------------------- */}
-
-        {cleaning_requests.length >
-          0 && (
-          <View
-            style={
-              styles.section
-            }
-          >
+        {/* {cleaning_requests.length > 0 && (
+          <View style={styles.section}>
+            <AppSection title={tSafe('new_requests', 'New Requests')}>
+              <NewRequestsSummaryCard
+                requests={cleaning_requests}
+                onPress={() =>
+                  navigation.navigate(ROUTES.cleaner_all_requests, {
+                    active_requests: cleaning_requests,
+                  })
+                }
+              />
+            </AppSection>
+          </View>
+        )} */}
+        {openCleaningRequests.length > 0 && (
+          <View style={styles.section}>
             <AppSection
-              title={tSafe(
-                'new_requests',
-                'New Requests'
-              )}
+              title={tSafe('new_requests', 'New Requests')}
             >
               <NewRequestsSummaryCard
-                requests={
-                  cleaning_requests
-                }
+                requests={openCleaningRequests}
                 onPress={() =>
                   navigation.navigate(
                     ROUTES.cleaner_all_requests,
                     {
-                      active_requests:
-                        cleaning_requests,
+                      // Pass the full list so AllRequests' "Show Closed"
+                      // toggle still has data to reveal.
+                      active_requests: cleaning_requests,
                     }
                   )
                 }
@@ -1450,24 +1798,15 @@ const Dashboard = () => {
           </View>
         )}
 
-       
-
         {/* --------------------------- pending payments ------------------------ */}
 
-        {pending_payment.length >
-          0 && (
-          <View
-            style={
-              styles.section
-            }
-          >
+        {pending_payment.length > 0 && (
+          <View style={styles.section}>
             <AppSection
               title={`${tSafe(
                 'pending_payments',
                 'Pending Payments'
-              )} (${
-                pending_payment.length
-              })`}
+              )} (${pending_payment.length})`}
               actionLabel={tSafe(
                 'view_all',
                 'View all'
@@ -1479,38 +1818,20 @@ const Dashboard = () => {
               }
             >
               <FlatList
-                data={pending_payment.slice(
-                  0,
-                  3
-                )}
-                renderItem={({
-                  item,
-                }) => (
+                data={pending_payment.slice(0, 3)}
+                renderItem={({ item }) => (
                   <CleaningRequestItem
                     item={item}
-                    status={
-                      item.status
-                    }
-                    currency={
-                      currency
-                    }
+                    status={item.status}
+                    currency={currency}
                   />
                 )}
-                scrollEnabled={
-                  false
-                }
-                keyExtractor={(
-                  item
-                ) =>
-                  item._id ||
-                  item.id
+                scrollEnabled={false}
+                keyExtractor={(item) =>
+                  item._id || item.id
                 }
                 ItemSeparatorComponent={() => (
-                  <View
-                    style={
-                      styles.listSeparator
-                    }
-                  />
+                  <View style={styles.listSeparator} />
                 )}
               />
             </AppSection>
@@ -1519,74 +1840,32 @@ const Dashboard = () => {
 
         {/* -------------------------- upcoming schedule ------------------------ */}
 
-        {upcoming_schedule.length >
-          0 && (
-          <View
-            style={
-              styles.section
-            }
-          >
+        {nextSchedule && (
+          <View style={styles.section}>
             <AppSection
-              title={`${tSafe(
-                'upcoming_schedule',
-                'Upcoming Schedule'
-              )} (${
-                upcoming_schedule.length
-              })`}
+              title={`${tSafe('upcoming_schedule', 'Upcoming Schedule')} (${futureUpcomingSchedules.length})`}
             >
-              <UpcomingScheduleListItem
-                item={
-                  upcoming_schedule[0]
-                }
-                currency={
-                  currency
-                }
-                replacementWorkflows={
-                  upcoming_schedule[0]
-                    ?.replacementWorkflows ||
-                  []
-                }
+              <UpcomingScheduleItem
+                item={nextSchedule}
+                canClockIn={nextScheduleCanClockIn}
+                clockInStatus={nextScheduleClockInStatus}
+                isReplacementPending={nextScheduleIsReplacementPending}
               />
 
-              {upcoming_schedule.length >
-                1 && (
+              {futureUpcomingSchedules.length > 1 && (
                 <TouchableOpacity
-                  style={
-                    styles.viewAllSchedulesLink
-                  }
-                  onPress={() =>
-                    navigation.navigate(
-                      ROUTES.cleaner_schedules
-                    )
-                  }
-                  activeOpacity={
-                    0.85
-                  }
+                  style={styles.viewAllSchedulesLink}
+                  onPress={() => navigation.navigate(ROUTES.cleaner_schedules)}
+                  activeOpacity={0.85}
                 >
-                  <AppText
-                    variant="label"
-                    style={
-                      styles.viewAllSchedulesText
-                    }
-                  >
-                    {`${tSafe(
-                      'view_all',
-                      'View all'
-                    )} ${
-                      upcoming_schedule.length
-                    } ${tSafe(
-                      'upcoming_schedules',
-                      'upcoming schedules'
-                    )}`}
+                  <AppText variant="label" style={styles.viewAllSchedulesText}>
+                    {`${tSafe('view_all', 'View all')} ${futureUpcomingSchedules.length} ${tSafe('upcoming_schedules', 'upcoming schedules')}`}
                   </AppText>
 
                   <MaterialCommunityIcons
                     name="arrow-right"
                     size={16}
-                    color={
-                      theme.brand
-                        .primary
-                    }
+                    color={theme.brand.primary}
                   />
                 </TouchableOpacity>
               )}
@@ -1598,112 +1877,57 @@ const Dashboard = () => {
 
         {!hasAnything && (
           <NoScheduleMessage
-            onUpdateProfile={
-              handleUpdateProfile
-            }
+            onUpdateProfile={handleUpdateProfile}
           />
         )}
 
         {/* ----------------------------- quick actions ------------------------- */}
 
-        <View
-            style={
-              styles.section
-            }
-          >
+        <View style={styles.section}>
           <AppSection
             title={tSafe(
               'quick_actions',
               'Quick Actions'
             )}
           >
-            <View
-              style={
-                styles.quickActionsRow
-              }
-            >
+            <View style={styles.quickActionsRow}>
               <QuickAction
                 icon="calendar-month-outline"
-                label={tSafe(
-                  'schedule',
-                  'Schedule'
-                )}
+                label={tSafe('schedule', 'Schedule')}
                 onPress={() =>
-                  navigation.navigate(
-                    ROUTES.cleaner_schedules
-                  )
+                  navigation.navigate(ROUTES.cleaner_schedules)
                 }
-                styles={
-                  styles
-                }
-                theme={
-                  theme
-                }
+                styles={styles}
+                theme={theme}
               />
 
               <QuickAction
                 icon="clipboard-text-outline"
-                label={tSafe(
-                  'requests',
-                  'Requests'
-                )}
+                label={tSafe('requests', 'Requests')}
                 onPress={() =>
                   navigation.navigate(
                     ROUTES.cleaner_all_requests,
                     {
-                      active_requests:
-                        cleaning_requests,
+                      active_requests: cleaning_requests,
                     }
                   )
                 }
-                styles={
-                  styles
-                }
-                theme={
-                  theme
-                }
+                styles={styles}
+                theme={theme}
               />
 
               <QuickAction
                 icon="cash-multiple"
-                label={tSafe(
-                  'payments',
-                  'Payments'
-                )}
+                label={tSafe('payments', 'Payments')}
                 onPress={() =>
-                  navigation.navigate(
-                    ROUTES.cleaner_payment_history
-                  )
+                  navigation.navigate(ROUTES.cleaner_payment_history)
                 }
-                styles={
-                  styles
-                }
-                theme={
-                  theme
-                }
+                styles={styles}
+                theme={theme}
               />
-
-              {/* <QuickAction
-                icon="account-cog-outline"
-                label={tSafe(
-                  'profile',
-                  'Profile'
-                )}
-                onPress={() =>
-                  navigation.navigate(
-                    ROUTES.cleaner_profile
-                  )
-                }
-                styles={
-                  styles
-                }
-                theme={
-                  theme
-                }
-              /> */}
             </View>
           </AppSection>
-          </View>
+        </View>
       </Animated.ScrollView>
     </SafeAreaView>
   );
@@ -1731,40 +1955,17 @@ const createStyles = (theme) => {
   };
 
   return StyleSheet.create({
-    /* -------------------------------- container ------------------------------- */
-    // container: {
-    //   position: 'absolute',
-    //   top: 0,
-    //   left: 0,
-    //   right: 0,
-    //   zIndex: 9999,
-    //   elevation: 20,
-    //   backgroundColor: theme.surface.elevated,
-    //   borderBottomWidth: 1,
-    //   borderBottomColor: theme.border.default,
-    //   paddingTop: 10,
-    // },
-
     container: {
       flex: 1,
       width: '100%',
       backgroundColor: theme.background.default,
     },
 
-    // scrollView: {
-    //   flex: 1,
-    // },
-
-    // scrollContent: {
-    //   paddingTop: S.sm,
-    //   paddingBottom: 56,
-    // },
-
     scrollView: {
       flex: 1,
       width: '100%',
     },
-    
+
     scrollContent: {
       flexGrow: 1,
       paddingTop: S.sm,
@@ -1912,6 +2113,7 @@ const createStyles = (theme) => {
       paddingHorizontal: 12,
       borderRadius: R.pill,
     },
+
     statsRow: {
       flexDirection: 'row',
       paddingHorizontal: S.xl,
@@ -1921,14 +2123,14 @@ const createStyles = (theme) => {
 
     statPillContent: {
       alignItems: 'center',
-      justifyContent: 'center',   
-      width: '100%', 
+      justifyContent: 'center',
+      width: '100%',
     },
 
     statPill: {
       flex: 1,
     },
-    
+
     statPillIcon: {
       width: 38,
       height: 38,
@@ -1937,13 +2139,13 @@ const createStyles = (theme) => {
       alignItems: 'center',
       marginBottom: 10,
     },
-    
+
     statPillValue: {
       fontSize: 20,
       letterSpacing: -0.4,
       textAlign: 'center',
     },
-    
+
     statPillLabel: {
       fontSize: 10,
       marginTop: 3,
@@ -2071,6 +2273,2391 @@ const createStyles = (theme) => {
 };
 
 export default Dashboard;
+
+
+
+// import React, {
+//   useRef,
+//   useEffect,
+//   useContext,
+//   useState,
+//   useMemo,
+// } from 'react';
+
+// import {
+//   SafeAreaView,
+//   StatusBar,
+//   View,
+//   StyleSheet,
+//   ActivityIndicator,
+//   FlatList,
+//   Animated,
+//   TouchableOpacity,
+//   RefreshControl,
+  
+// } from 'react-native';
+
+// import {
+//   AppText,
+//   AppCard,
+//   AppButton,
+//   AppIconButton,
+//   AppSection,
+// } from '../../ui';
+
+// import {
+//   MaterialCommunityIcons,
+// } from '@expo/vector-icons';
+
+// import {
+//   useNavigation,
+//   useFocusEffect,
+// } from '@react-navigation/native';
+
+// import ROUTES from '../../constants/routes';
+
+// import CleaningRequestItem from '../../components/cleaner/CleaningRequestItem';
+// import { AuthContext } from '../../context/AuthContext';
+// import userService from '../../services/connection/userService';
+// import NoScheduleMessage from '../../components/cleaner/NoScheduleMessage';
+// import {
+//   get_clean_future_requests,
+// } from '../../utils/get_cleaner_future_request';
+
+// import { useTranslation } from 'react-i18next';
+
+// import InviteBanner from '../../components/cleaner/InviteBanner';
+// import NewRequestsSummaryCard from '../../components/cleaner/NewRequestSummaryCard';
+
+// import { tSafe } from '../../utils/tSafe';
+
+// // import UpcomingScheduleListItem from '../../components/shared/UpcomingScheduleListItem';
+
+// import UpcomingScheduleItem from '../../components/shared/UpcomingScheduleItem';
+// import { getClockInStatus } from '../../utils/clockInHelper';
+
+// import { useTheme } from '../../theme';
+
+// /* ---------------------------------- tokens --------------------------------- */
+
+// const S = {
+//   xs: 4,
+//   sm: 8,
+//   md: 12,
+//   lg: 16,
+//   xl: 20,
+//   xxl: 24,
+// };
+
+// const R = {
+//   sm: 12,
+//   md: 18,
+//   lg: 24,
+//   xl: 28,
+//   pill: 999,
+// };
+
+// /* ------------------------------ small components --------------------------- */
+
+// const StatPill = ({
+//   icon,
+//   value,
+//   label,
+//   color,
+//   styles,
+// }) => (
+//   <AppCard
+//     padding="small"
+//     radius="medium"
+//     bordered
+//     elevated
+//     style={styles.statPill}
+//   >
+//     <View style={styles.statPillContent}>
+//       <View
+//         style={[
+//           styles.statPillIcon,
+//           {
+//             backgroundColor: `${color}18`,
+//           },
+//         ]}
+//       >
+//         <MaterialCommunityIcons
+//           name={icon}
+//           size={18}
+//           color={color}
+//         />
+//       </View>
+
+//       <AppText
+//         variant="title"
+//         numberOfLines={1}
+//         style={styles.statPillValue}
+//       >
+//         {value}
+//       </AppText>
+
+//       <AppText
+//         variant="caption"
+//         numberOfLines={1}
+//         style={styles.statPillLabel}
+//       >
+//         {label}
+//       </AppText>
+//     </View>
+//   </AppCard>
+// );
+
+// const QuickAction = ({
+//   icon,
+//   label,
+//   onPress,
+//   styles,
+//   theme,
+// }) => (
+//   <AppCard
+//     padding="small"
+//     radius="medium"
+//     bordered
+//     elevated
+//     style={styles.quickAction}
+//   >
+//     <TouchableOpacity
+//       onPress={onPress}
+//       activeOpacity={0.85}
+//       style={styles.quickActionTouchable}
+//     >
+//       <View style={styles.quickActionIcon}>
+//         <MaterialCommunityIcons
+//           name={icon}
+//           size={22}
+//           color={theme.icon.default}
+//         />
+//       </View>
+
+//       <AppText
+//         variant="label"
+//         numberOfLines={1}
+//         style={styles.quickActionLabel}
+//       >
+//         {label}
+//       </AppText>
+//     </TouchableOpacity>
+//   </AppCard>
+// );
+
+// /* --------------------------------- dashboard ------------------------------- */
+
+// const Dashboard = () => {
+//   const navigation = useNavigation();
+
+//   const {
+//     currentUserId,
+//     currentUser,
+//     currency,
+//     notificationUnreadCount,
+//   } = useContext(AuthContext);
+
+//   const {
+//     theme,
+//     isDark,
+//   } = useTheme();
+
+//   const { i18n } = useTranslation();
+
+//   const styles = createStyles(theme);
+
+//   const [firstname, setFirstname] = useState('');
+//   const [lastname, setLastname] = useState('');
+//   const [email, setEmail] = useState('');
+//   const [avatar, setAvatar] = useState('');
+
+//   const [
+//     upcoming_schedule,
+//     setUpcomingSchedule,
+//   ] = useState([]);
+
+//   const [
+//     cleaning_requests,
+//     setCleaningRequests,
+//   ] = useState([]);
+
+//   const [
+//     pending_payment,
+//     setPendingPayment,
+//   ] = useState([]);
+
+//   const [
+//     all_cleaning_requests,
+//     setAllCleaningRequests,
+//   ] = useState([]);
+
+//   const [
+//     accountStatus,
+//     setAccountStatus,
+//   ] = useState(null);
+
+//   const [
+//     weekly_earning,
+//     setWeeklyEarning,
+//   ] = useState(0);
+
+//   const [
+//     accountId,
+//     setAccountId,
+//   ] = useState(null);
+
+//   const [
+//     business_type,
+//     setBusinessType,
+//   ] = useState(null);
+
+//   const [
+//     loading,
+//     setLoading,
+//   ] = useState(true);
+
+//   const [
+//     ratings,
+//     setCleanerRatings,
+//   ] = useState([]);
+
+//   const [
+//     location,
+//     setLocation,
+//   ] = useState('');
+
+//   const [
+//     refreshing,
+//     setRefreshing,
+//   ] = useState(false);
+
+//   const [
+//     performance,
+//     setPerformance,
+//   ] = useState(null);
+
+//   const [
+//     replacementNotifications,
+//     setReplacementNotifications,
+//   ] = useState([]);
+
+//   const [
+//     scheduleChangeNotifications,
+//     setScheduleChangeNotifications,
+//   ] = useState([]);
+
+//   const fadeAnim =
+//     useRef(new Animated.Value(0)).current;
+
+//   const slideAnim =
+//     useRef(new Animated.Value(20)).current;
+
+//   const [
+//     showBanner,
+//     setShowBanner,
+//   ] = useState(false);
+
+//   const [
+//     inviteCount,
+//     setInviteCount,
+//   ] = useState(0);
+
+//   const [
+//     pendingInvites,
+//     setPendingInvites,
+//   ] = useState([]);
+
+
+//   const formatScheduleDateTime = (date, time) => {
+//     if (!date) return '—';
+  
+//     // Avoid timezone shifting when parsing YYYY-MM-DD
+//     const [year, month, day] = date.split('-').map(Number);
+  
+//     const parsedDate = new Date(year, month - 1, day);
+  
+//     const formattedDate = parsedDate.toLocaleDateString('en-US', {
+//       weekday: 'short',
+//       month: 'short',
+//       day: 'numeric',
+//     });
+  
+//     let formattedTime = '';
+  
+//     if (time) {
+//       const [hours, minutes] = time.split(':').map(Number);
+  
+//       const timeDate = new Date();
+//       timeDate.setHours(hours, minutes, 0, 0);
+  
+//       formattedTime = timeDate.toLocaleTimeString('en-US', {
+//         hour: '2-digit',
+//         minute: '2-digit',
+//         hour12: true,
+//       });
+//     }
+  
+//     return formattedTime
+//       ? `${formattedDate} at ${formattedTime}`
+//       : formattedDate;
+//   };
+
+  
+//   // Find the schedule associated with a notification.
+//   const getNotificationSchedule = (notification) => {
+//     const metadata = notification?.metadata || {};
+//     const params = metadata.screen_params || {};
+
+//     const scheduleId =
+//       params.scheduleId ||
+//       params.schedule_id ||
+//       metadata.scheduleId ||
+//       metadata.schedule_id;
+
+//     if (!scheduleId) return null;
+
+//     return upcoming_schedule.find(
+//       (schedule) =>
+//         String(schedule._id || schedule.id) === String(scheduleId)
+//     );
+//   };
+
+//   // Hide a schedule-change notification once the proposed
+//   // date and time have actually been applied to the schedule.
+//   const isScheduleChangeCompleted = (notification) => {
+//     const schedule = getNotificationSchedule(notification);
+
+//     // If the schedule is unavailable, keep the notification visible.
+//     if (!schedule) return false;
+
+//     const metadata = notification?.metadata || {};
+//     const params = metadata.screen_params || {};
+
+//     const proposedDate =
+//       params.new_cleaning_date ||
+//       params.newCleaningDate;
+
+//     const proposedTime =
+//       params.new_cleaning_time ||
+//       params.newCleaningTime;
+
+//     const currentDate =
+//       schedule.cleaning_date ||
+//       schedule.cleaningDate;
+
+//     const currentTime =
+//       schedule.cleaning_time ||
+//       schedule.cleaningTime;
+
+//     if (!proposedDate || !currentDate) return false;
+
+//     const normalizeDate = (value) =>
+//       String(value).slice(0, 10);
+
+//     const normalizeTime = (value) =>
+//       value ? String(value).slice(0, 5) : '';
+
+//     const dateMatches =
+//       normalizeDate(currentDate) === normalizeDate(proposedDate);
+
+//     const timeMatches =
+//       !proposedTime ||
+//       normalizeTime(currentTime) === normalizeTime(proposedTime);
+
+//     return dateMatches && timeMatches;
+//   };
+
+  
+// // A request is "open" only when its schedule status is literally "open".
+// // Handles both the fully nested (schedule.schedule.status) and
+// // flattened (schedule.status) response shapes.
+// const getRequestScheduleStatus = (request) => {
+//   if (!request) return '';
+
+//   return String(
+//     request?.schedule?.schedule?.status ||
+//     request?.schedule?.status ||
+//     ''
+//   )
+//     .trim()
+//     .toLowerCase();
+// };
+
+// const isOpenRequest = (request) =>
+//   getRequestScheduleStatus(request) === 'open';
+
+
+//   const isReplacementCompleted = (notification) => {
+//     const metadata = notification?.metadata || {};
+//     const params = metadata.screen_params || {};
+
+//     const requestId =
+//       params.requestId ||
+//       params.request_id ||
+//       metadata.requestId ||
+//       metadata.request_id;
+
+//     const group = params.group || metadata.group;
+
+//     const schedule = getNotificationSchedule(notification);
+
+//     // A missing schedule does not prove the request is completed.
+//     if (!schedule) return false;
+
+//     const workflows = Array.isArray(schedule.replacementWorkflows)
+//       ? schedule.replacementWorkflows
+//       : [];
+
+//     // Prefer an exact request match.
+//     // Only fall back to group matching when there is no requestId.
+//     const workflow = requestId
+//       ? workflows.find((item) =>
+//           String(item.requestId || item.request_id || item._id) ===
+//           String(requestId)
+//         )
+//       : workflows.find(
+//           (item) => group && String(item.group) === String(group)
+//         );
+
+//     const completedStatuses = [
+//       'completed',
+//       'assigned',
+//       'replacement_assigned',
+//       'accepted',
+//       'fulfilled',
+//     ];
+
+//     if (
+//       workflow &&
+//       completedStatuses.includes(
+//         String(workflow.status || '').toLowerCase()
+//       )
+//     ) {
+//       return true;
+//     }
+
+//     // Only consider schedule-level assignment completion when
+//     // the schedule explicitly identifies this request.
+//     if (
+//       requestId &&
+//       schedule.replacementRequestId &&
+//       String(schedule.replacementRequestId) === String(requestId) &&
+//       schedule.replacementAssignedAt
+//     ) {
+//       return true;
+//     }
+
+//     // Check the affected group assignment.
+//     const assignments = Array.isArray(schedule.assignedTo)
+//       ? schedule.assignedTo
+//       : [];
+
+//     const assignment = assignments.find(
+//       (item) => group && String(item.group) === String(group)
+//     );
+
+//     if (
+//       assignment?.replacementRequestId &&
+//       requestId &&
+//       String(assignment.replacementRequestId) === String(requestId) &&
+//       assignment?.replacementAssignedAt
+//     ) {
+//       return true;
+//     }
+
+//     return false;
+//   };
+
+
+//   // These are the notifications that should actually be displayed.
+//   const visibleScheduleChangeNotifications =
+//     scheduleChangeNotifications.filter(
+//       (notification) => !isScheduleChangeCompleted(notification)
+//     );
+
+//   const visibleReplacementNotifications =
+//     replacementNotifications.filter(
+//       (notification) => !isReplacementCompleted(notification)
+//     );
+
+//   // const visibleReplacementNotifications = replacementNotifications;
+
+//   const fetchReplacementNotifications = async () => {
+//     try {
+//       if (!currentUser?._id) return;
+  
+//       const response = await fetch(
+//         `https://www.freshsweeper.com/api/notifications/user/${currentUser._id}?userType=cleaner&limit=50`
+//       );
+  
+//       if (!response.ok) {
+//         throw new Error('Failed to fetch notifications');
+//       }
+  
+//       const data = await response.json();
+  
+//       const notifications = Array.isArray(data)
+//         ? data
+//         : Array.isArray(data?.notifications)
+//           ? data.notifications
+//           : [];
+  
+//       // Keep existing replacement requests unchanged.
+//       // const replacementRequests = notifications.filter(
+//       //   (notification) =>
+//       //     notification?.metadata?.status ===
+//       //       'replacement_cleaner_request' &&
+//       //     (
+//       //       !notification?.action_status ||
+//       //       notification.action_status === 'pending'
+//       //     )
+//       // );
+
+//       const isNotificationActive = (notification) => {
+//         if (
+//           notification.action_status &&
+//           notification.action_status !== 'pending'
+//         ) {
+//           return false;
+//         }
+      
+//         if (notification.status === 'failed') {
+//           return false;
+//         }
+      
+//         if (notification.expiresAt) {
+//           const expiresAt = new Date(notification.expiresAt);
+      
+//           if (
+//             !Number.isNaN(expiresAt.getTime()) &&
+//             expiresAt.getTime() <= Date.now()
+//           ) {
+//             return false;
+//           }
+//         }
+      
+//         return true;
+//       };
+
+//       const replacementRequests = notifications.filter((notification) => {
+//         if (
+//           notification?.metadata?.status !== 'replacement_cleaner_request'
+//         ) {
+//           return false;
+//         }
+      
+//         // Do not display requests that have already been handled.
+//         if (
+//           notification.action_status &&
+//           notification.action_status !== 'pending'
+//         ) {
+//           return false;
+//         }
+      
+//         // Do not display failed notifications.
+//         if (notification.status === 'failed') {
+//           return false;
+//         }
+      
+//         // Do not display expired requests.
+//         if (notification.expiresAt) {
+//           const expiresAt = new Date(notification.expiresAt);
+      
+//           if (
+//             !Number.isNaN(expiresAt.getTime()) &&
+//             expiresAt.getTime() <= Date.now()
+//           ) {
+//             return false;
+//           }
+//         }
+      
+//         return true;
+//       });
+      
+//       setReplacementNotifications(replacementRequests);
+      
+  
+//       // Schedule-change requests.
+//       // const scheduleChanges = notifications.filter(
+//       //   (notification) => {
+//       //     const metadata = notification?.metadata || {};
+
+//       //     return (
+//       //       [
+//       //         'cleaner_manual_schedule_change',
+//       //         'cleaner_date_change',
+//       //       ].includes(metadata.status) &&
+//       //       notification.status !== 'failed' &&
+//       //       (
+//       //         !notification.action_status ||
+//       //         notification.action_status === 'pending'
+//       //       )
+//       //     );
+//       //   }
+//       // );
+
+//       const scheduleChanges = notifications.filter(
+//         (notification) =>
+//           [
+//             'cleaner_manual_schedule_change',
+//             'cleaner_date_change',
+//           ].includes(notification?.metadata?.status) &&
+//           isNotificationActive(notification)
+//       );
+      
+//       setScheduleChangeNotifications(scheduleChanges);
+  
+//     } catch (error) {
+//       console.error(
+//         'Error fetching cleaner notifications:',
+//         error
+//       );
+//     }
+//   };
+
+
+//   /* ------------------------------- invites -------------------------------- */
+
+//   useEffect(() => {
+//     checkPendingInvites();
+//   }, [currentUserId]);
+
+//   const checkPendingInvites = async () => {
+//     try {
+//       const response =
+//         await userService.getPendingInvites(
+//           currentUserId
+//         );
+
+//       if (
+//         response.data &&
+//         response.data.length > 0
+//       ) {
+//         setPendingInvites(
+//           response.data
+//         );
+
+//         setInviteCount(
+//           response.data.length
+//         );
+
+//         setShowBanner(true);
+//       }
+//     } catch (error) {
+//       console.log(
+//         'Error checking pending invites:',
+//         error
+//       );
+//     }
+//   };
+
+//   const handleAccept = () => {
+//     if (
+//       pendingInvites.length === 0
+//     ) {
+//       return;
+//     }
+
+//     const invite =
+//       pendingInvites[0];
+
+//     navigation.navigate(
+//       ROUTES.cleaner_property_preview,
+//       {
+//         propertyId:
+//           invite.property_id,
+
+//         inviteToken:
+//           invite.token,
+//       }
+//     );
+
+//     setShowBanner(false);
+//   };
+
+//   const handleDismiss = () => {
+//     setShowBanner(false);
+//   };
+
+//   /* ------------------------------- header bar ------------------------------ */
+
+//   useEffect(() => {
+//     navigation.setOptions({
+//       title: `${tSafe(
+//         'welcome_back',
+//         'Welcome back'
+//       )}, ${
+//         currentUser?.firstname || ''
+//       }`,
+
+//       headerTitleStyle: {
+//         fontWeight: '700',
+//         fontSize: 18,
+//         color: theme.text.primary,
+//         letterSpacing: -0.3,
+//       },
+
+//       headerStyle: {
+//         backgroundColor:
+//           theme.background.default,
+
+//         borderBottomWidth: 0,
+//         elevation: 0,
+//         shadowOpacity: 0,
+//       },
+
+//       headerTintColor:
+//         theme.text.primary,
+
+//       headerShadowVisible: false,
+
+//       headerRight: () => (
+//         <View
+//           style={
+//             styles.notificationContainer
+//           }
+//         >
+//           <AppIconButton
+//             icon="bell-outline"
+//             size={40}
+//             iconSize={22}
+//             onPress={() =>
+//               navigation.navigate(
+//                 ROUTES.notification
+//               )
+//             }
+//           />
+
+//           {notificationUnreadCount >
+//             0 && (
+//             <View
+//               style={styles.badge}
+//             >
+//               <AppText
+//                 variant="caption"
+//                 style={
+//                   styles.badgeText
+//                 }
+//               >
+//                 {notificationUnreadCount >
+//                 9
+//                   ? '9+'
+//                   : notificationUnreadCount}
+//               </AppText>
+//             </View>
+//           )}
+//         </View>
+//       ),
+//     });
+//   }, [
+//     navigation,
+//     currentUser,
+//     notificationUnreadCount,
+//     i18n.language,
+//     theme,
+//     isDark,
+//   ]);
+
+//   /* -------------------------------- animation ------------------------------ */
+
+//   useEffect(() => {
+//     Animated.parallel([
+//       Animated.timing(
+//         fadeAnim,
+//         {
+//           toValue: 1,
+//           duration: 520,
+//           useNativeDriver: true,
+//         }
+//       ),
+
+//       Animated.timing(
+//         slideAnim,
+//         {
+//           toValue: 0,
+//           duration: 520,
+//           useNativeDriver: true,
+//         }
+//       ),
+//     ]).start();
+//   }, []);
+
+//   /* ------------------------------- data loading ---------------------------- */
+
+//   const onRefresh =
+//     React.useCallback(() => {
+//       setRefreshing(true);
+
+//       fetchAllData()
+//         .then(() => {
+//           setRefreshing(false);
+//         })
+//         .catch(() => {
+//           setRefreshing(false);
+//         });
+//     }, [currentUserId]);
+
+//   const fetchAllData = async () => {
+//     await Promise.all([
+//       fetchUser(),
+//       fetchAssignTasks(),
+//       fetchRequests(),
+//       fetchallRequests(),
+//       fetchPendingPayment(),
+//       fetchWeeklyEarnings(),
+//       fetchCleanerRatings(),
+//       fetchReplacementNotifications(),
+//     ]);
+//   };
+
+//   useFocusEffect(
+//     React.useCallback(() => {
+//       fetchAllData();
+//     }, [currentUserId])
+//   );
+
+//   const fetchUser = async () => {
+//     try {
+//       await userService
+//         .getUser(currentUserId)
+//         .then((response) => {
+//           const res =
+//             response.data;
+
+//           setEmail(
+//             res.email || ''
+//           );
+
+//           setFirstname(
+//             res.firstname || ''
+//           );
+
+//           setLastname(
+//             res.lastname || ''
+//           );
+
+//           setAccountStatus(
+//             res.stripe_accountStatus ||
+//               'not_started'
+//           );
+
+//           setAccountId(
+//             res.stripe_account_id
+//           );
+
+//           setBusinessType(
+//             res.stripe_business_type
+//           );
+
+//           setPerformance(
+//             res.calculated_performance
+//           );
+
+//           if (res.location) {
+//             if (
+//               typeof res.location ===
+//               'string'
+//             ) {
+//               setLocation(
+//                 res.location
+//               );
+//             } else if (
+//               typeof res.location ===
+//               'object'
+//             ) {
+//               const city =
+//                 res.location.city ||
+//                 '';
+
+//               const country =
+//                 res.location
+//                   .country_name ||
+//                 '';
+
+//               setLocation(
+//                 city || country
+//                   ? `${city}${
+//                       city && country
+//                         ? ', '
+//                         : ''
+//                     }${country}`
+//                   : ''
+//               );
+//             }
+//           } else {
+//             setLocation('');
+//           }
+
+//           setLoading(false);
+//         });
+//     } catch (e) {
+//       console.log(e);
+//       setLoading(false);
+//     }
+//   };
+
+//   const fetchRequests =
+//     async () => {
+//       try {
+//         await userService
+//           .getMyCleaningRequest(
+//             currentUserId
+//           )
+//           .then((response) => {
+//             setCleaningRequests(
+//               response.data
+//             );
+//           });
+//       } catch (e) {
+//         console.log(e);
+//       }
+//     };
+
+//   const fetchPendingPayment =
+//     async () => {
+//       try {
+//         await userService
+//           .getMyCleaningPendingPayment(
+//             currentUserId
+//           )
+//           .then((response) => {
+//             const pendingPay =
+//               response.data.filter(
+//                 (request) =>
+//                   request.status ===
+//                   'pending_payment'
+//               );
+
+//             setPendingPayment(
+//               pendingPay
+//             );
+//           });
+//       } catch (e) {
+//         console.log(e);
+//       }
+//     };
+
+//   const fetchallRequests =
+//     async () => {
+//       try {
+//         await userService
+//           .getAllCleaningRequest(
+//             currentUserId
+//           )
+//           .then((response) => {
+//             setAllCleaningRequests(
+//               get_clean_future_requests(
+//                 response.data
+//               )
+//             );
+//           });
+//       } catch (e) {
+//         console.log(e);
+//       }
+//     };
+
+//   const fetchAssignTasks =
+//     async () => {
+//       try {
+//         await userService
+//           .getMySchedules(
+//             currentUserId
+//           )
+//           .then((response) => {
+//             setUpcomingSchedule(
+//               response.data
+//             );
+//           });
+//       } catch (e) {
+//         console.log(e);
+//       }
+//     };
+
+    
+//   const fetchWeeklyEarnings =
+//     async () => {
+//       try {
+//         await userService
+//           .getWeeklyEarningToDate(
+//             currentUserId
+//           )
+//           .then((response) => {
+//             setWeeklyEarning(
+//               response.data
+//                 .total_earnings || 0
+//             );
+//           });
+//       } catch (e) {
+//         console.log(e);
+//       }
+//     };
+
+//   const fetchCleanerRatings =
+//     async () => {
+//       try {
+//         const response =
+//           await userService.getCleanerFeedbacks(
+//             currentUserId
+//           );
+
+//         setCleanerRatings(
+//           response.data.data || []
+//         );
+//       } catch (e) {
+//         console.log(e);
+//       }
+//     };
+
+//   /* --------------------------------- helpers ------------------------------- */
+
+//   const calculateOverallRating = (
+//     ratingList,
+//     cleanerId
+//   ) => {
+//     const cleanerRatings =
+//       ratingList.filter(
+//         (r) =>
+//           r.cleanerId ===
+//           cleanerId
+//       );
+
+//     if (
+//       cleanerRatings.length ===
+//       0
+//     ) {
+//       return '0.0';
+//     }
+
+//     const total =
+//       cleanerRatings.reduce(
+//         (sum, r) =>
+//           sum +
+//           r.averageRating,
+//         0
+//       );
+
+//     return (
+//       total /
+//       cleanerRatings.length
+//     ).toFixed(1);
+//   };
+
+//   const getCompletedJobsCount =
+//     () =>
+//       upcoming_schedule.filter(
+//         (schedule) =>
+//           schedule.status ===
+//           'completed'
+//       ).length;
+
+//   const handleUpdateProfile =
+//     () =>
+//       navigation.navigate(
+//         ROUTES.cleaner_profile
+//       );
+
+//   /* --------------------------------- loading ------------------------------- */
+
+//   if (loading) {
+//     return (
+//       <View
+//         style={
+//           styles.loadingContainer
+//         }
+//       >
+//         <ActivityIndicator
+//           size="large"
+//           color={
+//             theme.brand.primary
+//           }
+//         />
+
+//         <AppText
+//           variant="bodyMedium"
+//           style={
+//             styles.loadingText
+//           }
+//         >
+//           {tSafe(
+//             'loading_dashboard',
+//             'Loading your dashboard...'
+//           )}
+//         </AppText>
+//       </View>
+//     );
+//   }
+
+//   const weeklyGoalPct =
+//     Math.min(
+//       (weekly_earning / 1000) *
+//         100,
+//       100
+//     );
+
+//   const hasAnything =
+//     upcoming_schedule.length >
+//       0 ||
+//     cleaning_requests.length >
+//       0 ||
+//     pending_payment.length >
+//       0;
+
+//   // Open requests only — used for the "New Requests" summary.
+//   // `cleaning_requests` stays full so other screens (AllRequests) can
+//   // still filter and paginate over the complete set.
+//   const openCleaningRequests = useMemo(
+//     () =>
+//       Array.isArray(cleaning_requests)
+//         ? cleaning_requests.filter(isOpenRequest)
+//         : [],
+//     [cleaning_requests]
+//   );
+
+//   /* -------------------- future upcoming schedules (cleaner) ----------------- */
+
+// // Only future schedules belong in the "Upcoming" section.
+// // A schedule is "future" if:
+// //   • it has a valid date/time
+// //   • it isn't host-cancelled
+// //   • its clock-in status is anything except 'past'
+// const futureUpcomingSchedules = upcoming_schedule.filter((s) => {
+//   if (!s?.schedule?.cleaning_date || !s?.schedule?.cleaning_time) {
+//     return false;
+//   }
+
+//   if (String(s.status || '').toLowerCase() === 'cancelled') {
+//     return false;
+//   }
+
+//   const clockIn = getClockInStatus(
+//     s.schedule.cleaning_date,
+//     s.schedule.cleaning_time
+//   );
+
+//   return clockIn.status !== 'past';
+// });
+
+// const nextSchedule = futureUpcomingSchedules[0] || null;
+
+// const nextScheduleClockInStatus = nextSchedule?.schedule
+//   ? getClockInStatus(
+//       nextSchedule.schedule.cleaning_date,
+//       nextSchedule.schedule.cleaning_time
+//     )
+//   : { status: 'unknown', canClockIn: false, message: '' };
+
+// const cleanerIdForReplacement = String(currentUserId);
+
+// const nextScheduleAssignment =
+//   nextSchedule?.assignedTo?.find((assignment) => {
+//     return (
+//       String(assignment?.cleanerId || '') === cleanerIdForReplacement ||
+//       String(assignment?.host_removed_cleaner_id || '') === cleanerIdForReplacement ||
+//       String(assignment?.last_cancelled_cleaner_id || '') === cleanerIdForReplacement
+//     );
+//   }) || null;
+
+// // After the component change in step 1, past + replacement schedules
+// // are hidden anyway. This flag only matters for FUTURE replacement-pending
+// // schedules — those still show the replacement panel and hide clock-in.
+// const nextScheduleIsReplacementPending =
+//   nextScheduleAssignment?.status?.toLowerCase() === 'replacement_required' &&
+//   (
+//     String(nextScheduleAssignment?.host_removed_cleaner_id || '') === cleanerIdForReplacement ||
+//     String(nextScheduleAssignment?.last_cancelled_cleaner_id || '') === cleanerIdForReplacement
+//   );
+
+// const nextScheduleCanClockIn =
+//   nextScheduleClockInStatus?.canClockIn === true;
+
+//   /* ---------------------------------- render ------------------------------- */
+
+//   return (
+//     <SafeAreaView
+//       style={styles.container}
+//     >
+//       {showBanner && (
+//       <InviteBanner
+//         onAccept={handleAccept}
+//         onDismiss={handleDismiss}
+//         inviteCount={inviteCount}
+//         propertyName={pendingInvites[0]?.property_name}
+//       />
+//       )}
+//       <StatusBar
+//         barStyle={
+//           isDark
+//             ? 'light-content'
+//             : 'dark-content'
+//         }
+//         backgroundColor={
+//           theme.background.default
+//         }
+//       />
+
+//       <Animated.ScrollView
+//         style={[
+//           styles.scrollView,
+//           {
+//             opacity: fadeAnim,
+//             transform: [
+//               {
+//                 translateY:
+//                   slideAnim,
+//               },
+//             ],
+//           },
+//         ]}
+//         contentContainerStyle={[
+//           styles.scrollContent,
+//           {
+//             paddingTop: showBanner ? 110 : S.sm,
+//           },
+//         ]}
+//         refreshControl={
+//           <RefreshControl
+//             refreshing={
+//               refreshing
+//             }
+//             onRefresh={
+//               onRefresh
+//             }
+//             tintColor={
+//               theme.brand.primary
+//             }
+//             colors={[
+//               theme.brand.primary,
+//             ]}
+//           />
+//         }
+//         showsVerticalScrollIndicator={
+//           false
+//         }
+//       >
+//         {/* -------------------------------- invite banner -------------------------------
+
+//         {showBanner && (
+//           <InviteBanner
+//             onAccept={
+//               handleAccept
+//             }
+//             onDismiss={
+//               handleDismiss
+//             }
+//             inviteCount={
+//               inviteCount
+//             }
+//             propertyName={
+//               pendingInvites[0]
+//                 ?.property_name
+//             }
+//           />
+//         )} */}
+
+//         {/* -------------------------------- hero card ----------------------------- */}
+
+//         <AppCard
+//           variant="hero"
+//           padding="none"
+//           radius="large"
+//           bordered={false}
+//           fullWidth={false}
+//           style={styles.heroCard}
+//         >
+//           <View
+//             style={[
+//               styles.heroOrb,
+//               styles.heroOrbOne,
+//             ]}
+//           />
+
+//           <View
+//             style={[
+//               styles.heroOrb,
+//               styles.heroOrbTwo,
+//             ]}
+//           />
+
+//           <View style={styles.heroContent}>
+//             <View style={styles.heroTopRow}>
+//               <View style={styles.heroLabelRow}>
+//                 <MaterialCommunityIcons
+//                   name="wallet-outline"
+//                   size={14}
+//                   color={theme.hero.foreground}
+//                 />
+
+//                 <AppText
+//                   variant="label"
+//                   color={theme.hero.foreground}
+//                   style={styles.heroLabel}
+//                 >
+//                   {tSafe(
+//                     'this_weeks_earnings',
+//                     "This Week's Earnings"
+//                   )}
+//                 </AppText>
+//               </View>
+
+//               <View style={styles.heroTrendBadge}>
+//                 <MaterialCommunityIcons
+//                   name="trending-up"
+//                   size={14}
+//                   color={theme.hero.badgeIcon}
+//                 />
+//               </View>
+//             </View>
+
+//             <AppText
+//               variant="display"
+//               color={theme.hero.foreground}
+//               style={styles.heroAmount}
+//             >
+//               {currency}{weekly_earning.toFixed(2)}
+//             </AppText>
+
+//             <View style={styles.heroProgressTrack}>
+//               <View
+//                 style={[
+//                   styles.heroProgressFill,
+//                   {
+//                     width: `${weeklyGoalPct}%`,
+//                   },
+//                 ]}
+//               />
+//             </View>
+
+//             <View style={styles.heroFooterRow}>
+//               <AppText
+//                 variant="caption"
+//                 color={theme.hero.mutedForeground}
+//                 style={styles.heroSubtitle}
+//               >
+//                 {tSafe(
+//                   'keep_up_great_work',
+//                   'Keep up the great work!'
+//                 )}
+//               </AppText>
+
+//               <AppButton
+//                 title={tSafe(
+//                   'details',
+//                   'Details'
+//                 )}
+//                 icon="arrow-right"
+//                 iconPosition="right"
+//                 size="small"
+//                 variant="inverse"
+//                 onPress={() =>
+//                   navigation.navigate(
+//                     ROUTES.cleaner_payment_history
+//                   )
+//                 }
+//                 style={styles.heroCta}
+//               />
+//             </View>
+//           </View>
+//         </AppCard>
+  
+
+//         {/* -------------------------------- stat pills ---------------------------- */}
+
+//         <View
+//           style={
+//             styles.statsRow
+//           }
+//         >
+//           <StatPill
+//             icon="check-circle-outline"
+//             value={
+//               getCompletedJobsCount()
+//             }
+//             label={tSafe(
+//               'completed',
+//               'Completed'
+//             )}
+//             color={
+//               theme.status
+//                 .success
+//             }
+//             styles={styles}
+//           />
+
+//           <StatPill
+//             icon="star-outline"
+//             value={calculateOverallRating(
+//               ratings,
+//               currentUserId
+//             )}
+//             label={tSafe(
+//               'rating',
+//               'Rating'
+//             )}
+//             color={
+//               theme.status
+//                 .warning
+//             }
+//             styles={styles}
+//           />
+
+          
+//           <StatPill
+//             icon="calendar-clock"
+//             value={futureUpcomingSchedules.length}
+//             label={tSafe('upcoming', 'Upcoming')}
+//             color={theme.brand.primary}
+//             styles={styles}
+//           />
+//         </View>
+
+//         {/* ----------------------- schedule change requests ----------------------- */}
+
+//         {visibleScheduleChangeNotifications.length > 0 && (
+//           <View style={styles.section}>
+//             <AppSection
+//               title={tSafe(
+//                 'schedule_change_requests_title',
+//                 'Schedule Change Requests ({{count}})'
+//               ).replace(
+//                 '{{count}}',
+//                 String(visibleScheduleChangeNotifications.length)
+//               )}
+//             >
+//               {visibleScheduleChangeNotifications.map((notification) => {
+//                 const metadata = notification.metadata || {};
+//                 const params = metadata.screen_params || {};
+
+//                 const scheduleId =
+//                   metadata.schedule_id;
+
+//                 const propertyName =
+//                   params.propertyName ||
+//                   params.property_name ||
+//                   params.apartmentName ||
+//                   tSafe('cleaning_property_fallback', 'Cleaning Property');
+
+//                 const oldDate = formatScheduleDateTime(
+//                   params.old_cleaning_date || params.oldCleaningDate,
+//                   params.old_cleaning_time || params.oldCleaningTime
+//                 );
+
+//                 const newDate = formatScheduleDateTime(
+//                   params.new_cleaning_date || params.newCleaningDate,
+//                   params.new_cleaning_time || params.newCleaningTime
+//                 );
+
+//                 const oldTime =
+//                   params.old_cleaning_time ||
+//                   params.oldCleaningTime ||
+//                   '—';
+
+//                 const newTime =
+//                   params.new_cleaning_time ||
+//                   params.newCleaningTime ||
+//                   '—';
+
+//                 return (
+//                   <AppCard
+//                     key={notification._id}
+//                     padding="medium"
+//                     radius="medium"
+//                     bordered
+//                     elevated
+//                     style={{ marginBottom: S.md }}
+//                   >
+//                     <View
+//                       style={{
+//                         flexDirection: 'row',
+//                         alignItems: 'center',
+//                         marginBottom: S.md,
+//                       }}
+//                     >
+//                       <View
+//                         style={{
+//                           width: 44,
+//                           height: 44,
+//                           borderRadius: 14,
+//                           backgroundColor: `${theme.status.warning}18`,
+//                           justifyContent: 'center',
+//                           alignItems: 'center',
+//                           marginRight: S.md,
+//                         }}
+//                       >
+//                         <MaterialCommunityIcons
+//                           name="calendar-clock"
+//                           size={23}
+//                           color={theme.status.warning}
+//                         />
+//                       </View>
+
+//                       <View style={{ flex: 1 }}>
+//                         <AppText variant="label">
+//                           {tSafe('cleaning_schedule_changed', 'Cleaning Schedule Changed')}
+//                         </AppText>
+
+//                         <AppText
+//                           variant="caption"
+//                           color={theme.text.secondary}
+//                           style={{ marginTop: 4 }}
+//                         >
+//                           {propertyName}
+//                         </AppText>
+//                       </View>
+//                     </View>
+
+//                     <View
+//                       style={{
+//                         padding: S.md,
+//                         borderRadius: R.sm,
+//                         backgroundColor: theme.surface.elevated,
+//                         marginBottom: S.md,
+//                       }}
+//                     >
+//                       <AppText
+//                         variant="caption"
+//                         color={theme.text.secondary}
+//                       >
+//                         {tSafe('previous_schedule', 'PREVIOUS SCHEDULE')}
+//                       </AppText>
+
+//                       <AppText
+//                         variant="bodyMedium"
+//                         style={{ marginTop: 4 }}
+//                       >
+//                         {oldDate}
+//                       </AppText>
+
+//                       <View
+//                         style={{
+//                           flexDirection: 'row',
+//                           alignItems: 'center',
+//                           marginVertical: S.md,
+//                         }}
+//                       >
+//                         <MaterialCommunityIcons
+//                           name="arrow-down"
+//                           size={20}
+//                           color={theme.brand.primary}
+//                         />
+
+//                         <AppText
+//                           variant="caption"
+//                           color={theme.brand.primary}
+//                           style={{ marginLeft: S.sm }}
+//                         >
+//                           {tSafe('proposed_new_schedule', 'PROPOSED NEW SCHEDULE')}
+//                         </AppText>
+//                       </View>
+
+//                       <AppText
+//                         variant="bodyMedium"
+//                         style={{
+//                           color: theme.status.success,
+//                           fontWeight: '700',
+//                         }}
+//                       >
+//                         {newDate}
+//                       </AppText>
+//                     </View>
+
+//                     <AppText
+//                       variant="caption"
+//                       color={theme.text.secondary}
+//                       style={{ marginBottom: S.md }}
+//                     >
+//                       {tSafe(
+//                         'review_schedule_change_prompt',
+//                         'Please review the proposed schedule change and confirm whether you can accommodate it.'
+//                       )}
+//                     </AppText>
+
+//                     <AppButton
+//                       title={tSafe('review_schedule_change', 'Review Schedule Change')}
+//                       icon="calendar-check"
+//                       onPress={() => {
+//                         navigation.navigate(
+//                           ROUTES.cleaner_manual_schedule_date_change,
+//                           {
+//                             notificationId: notification._id,
+//                             scheduleId:
+//                               params.scheduleId ||
+//                               metadata.scheduleId ||
+//                               metadata.schedule_id,
+//                             requestId:
+//                               params.requestId ||
+//                               metadata.requestId ||
+//                               metadata.request_id,
+//                             cleanerId: currentUserId,
+//                             group:
+//                               params.group ||
+//                               metadata.group,
+//                             propertyName,
+//                             oldCleaningDate: oldDate,
+//                             newCleaningDate: newDate,
+//                             oldCleaningTime: oldTime,
+//                             newCleaningTime: newTime,
+//                           }
+//                         );
+//                       }}
+//                     />
+//                   </AppCard>
+//                 );
+//               })}
+//             </AppSection>
+//           </View>
+//         )}
+
+//          {/* ----------------------- replacement requests ----------------------- */}
+
+//          {visibleReplacementNotifications.length > 0 && (
+//           <View style={styles.section}>
+//             <AppSection
+//               title={tSafe(
+//                 'replacement_requests_title',
+//                 'Replacement Requests ({{count}})'
+//               ).replace(
+//                 '{{count}}',
+//                 String(visibleReplacementNotifications.length)
+//               )}
+//             >
+//               {visibleReplacementNotifications.map((notification) => {
+//                 const metadata = notification.metadata || {};
+//                 const params = metadata.screen_params || {};
+
+//                 return (
+//                   <TouchableOpacity
+//                     key={notification._id}
+//                     activeOpacity={0.85}
+//                     onPress={() => {
+//                       navigation.navigate(
+//                         ROUTES.cleaner_replacement_request,
+//                         {
+//                           notificationId: notification._id,
+//                           scheduleId:
+//                             params.scheduleId || metadata.schedule_id,
+//                           requestId: params.requestId,
+//                           cleanerId: params.cleanerId || currentUserId,
+//                           oldCleaningDate: params.oldCleaningDate,
+//                           newCleaningDate: params.newCleaningDate,
+//                           propertyName: params.propertyName,
+//                           cleaningTime: params.cleaningTime,
+//                           group: params.group,
+//                           replacementFee: params.replacementFee,
+//                           replacedCleanerName: params.replacedCleanerName,
+//                         }
+//                       );
+//                     }}
+//                   >
+//                     <AppCard
+//                       padding="medium"
+//                       radius="medium"
+//                       bordered
+//                       elevated
+//                       style={{ marginBottom: S.md }}
+//                     >
+//                       <View
+//                         style={{
+//                           flexDirection: 'row',
+//                           alignItems: 'center',
+//                         }}
+//                       >
+//                         <View
+//                           style={{
+//                             width: 44,
+//                             height: 44,
+//                             borderRadius: 14,
+//                             backgroundColor: `${theme.brand.primary}18`,
+//                             justifyContent: 'center',
+//                             alignItems: 'center',
+//                             marginRight: S.md,
+//                           }}
+//                         >
+//                           <MaterialCommunityIcons
+//                             name="account-switch-outline"
+//                             size={23}
+//                             color={theme.brand.primary}
+//                           />
+//                         </View>
+
+//                         <View style={{ flex: 1 }}>
+//                           <AppText variant="label">
+//                             {notification.title ||
+//                               tSafe(
+//                                 'replacement_cleaning_request',
+//                                 'Replacement Cleaning Request'
+//                               )}
+//                           </AppText>
+
+//                           <AppText
+//                             variant="caption"
+//                             color={theme.text.secondary}
+//                             style={{ marginTop: 4 }}
+//                           >
+//                             {notification.message}
+//                           </AppText>
+
+//                           <AppText
+//                             variant="caption"
+//                             color={theme.brand.primary}
+//                             style={{ marginTop: 8 }}
+//                           >
+//                             {tSafe('review_request_arrow', 'Review Request →')}
+//                           </AppText>
+//                         </View>
+
+//                         <MaterialCommunityIcons
+//                           name="chevron-right"
+//                           size={22}
+//                           color={theme.icon.default}
+//                         />
+//                       </View>
+//                     </AppCard>
+//                   </TouchableOpacity>
+//                 );
+//               })}
+//             </AppSection>
+//           </View>
+//         )}
+
+//         {/* ---------------------------- new requests --------------------------- */}
+
+//         {/* {cleaning_requests.length >
+//           0 && (
+//           <View
+//             style={
+//               styles.section
+//             }
+//           >
+//             <AppSection
+//               title={tSafe(
+//                 'new_requests',
+//                 'New Requests'
+//               )}
+//             >
+//               <NewRequestsSummaryCard
+//                 requests={
+//                   cleaning_requests
+//                 }
+//                 onPress={() =>
+//                   navigation.navigate(
+//                     ROUTES.cleaner_all_requests,
+//                     {
+//                       active_requests:
+//                         cleaning_requests,
+//                     }
+//                   )
+//                 }
+//               />
+//             </AppSection>
+//           </View>
+//         )} */}
+
+//         {openCleaningRequests.length > 0 && (
+//           <View style={styles.section}>
+//             <AppSection
+//               title={tSafe('new_requests', 'New Requests')}
+//             >
+//               <NewRequestsSummaryCard
+//                 requests={openCleaningRequests}
+//                 onPress={() =>
+//                   navigation.navigate(
+//                     ROUTES.cleaner_all_requests,
+//                     {
+//                       // Pass the full list so AllRequests' "Show Closed"
+//                       // toggle still has data to reveal.
+//                       active_requests: cleaning_requests,
+//                     }
+//                   )
+//                 }
+//               />
+//             </AppSection>
+//           </View>
+//         )}
+
+       
+
+//         {/* --------------------------- pending payments ------------------------ */}
+
+//         {pending_payment.length >
+//           0 && (
+//           <View
+//             style={
+//               styles.section
+//             }
+//           >
+//             <AppSection
+//               title={`${tSafe(
+//                 'pending_payments',
+//                 'Pending Payments'
+//               )} (${
+//                 pending_payment.length
+//               })`}
+//               actionLabel={tSafe(
+//                 'view_all',
+//                 'View all'
+//               )}
+//               onAction={() =>
+//                 navigation.navigate(
+//                   ROUTES.cleaner_payments
+//                 )
+//               }
+//             >
+//               <FlatList
+//                 data={pending_payment.slice(
+//                   0,
+//                   3
+//                 )}
+//                 renderItem={({
+//                   item,
+//                 }) => (
+//                   <CleaningRequestItem
+//                     item={item}
+//                     status={
+//                       item.status
+//                     }
+//                     currency={
+//                       currency
+//                     }
+//                   />
+//                 )}
+//                 scrollEnabled={
+//                   false
+//                 }
+//                 keyExtractor={(
+//                   item
+//                 ) =>
+//                   item._id ||
+//                   item.id
+//                 }
+//                 ItemSeparatorComponent={() => (
+//                   <View
+//                     style={
+//                       styles.listSeparator
+//                     }
+//                   />
+//                 )}
+//               />
+//             </AppSection>
+//           </View>
+//         )}
+
+//         {/* -------------------------- upcoming schedule ------------------------ */}
+
+        
+
+//               {nextSchedule && (
+//                 <View style={styles.section}>
+//                   <AppSection
+//                     title={`${tSafe('upcoming_schedule', 'Upcoming Schedule')} (${futureUpcomingSchedules.length})`}
+//                   >
+//                     <UpcomingScheduleItem
+//                       item={nextSchedule}
+//                       canClockIn={nextScheduleCanClockIn}
+//                       clockInStatus={nextScheduleClockInStatus}
+//                       isReplacementPending={nextScheduleIsReplacementPending}
+//                     />
+
+//                     {futureUpcomingSchedules.length > 1 && (
+//                       <TouchableOpacity
+//                         style={styles.viewAllSchedulesLink}
+//                         onPress={() => navigation.navigate(ROUTES.cleaner_schedules)}
+//                         activeOpacity={0.85}
+//                       >
+//                         <AppText variant="label" style={styles.viewAllSchedulesText}>
+//                           {`${tSafe('view_all', 'View all')} ${futureUpcomingSchedules.length} ${tSafe('upcoming_schedules', 'upcoming schedules')}`}
+//                         </AppText>
+
+//                         <MaterialCommunityIcons
+//                           name="arrow-right"
+//                           size={16}
+//                           color={theme.brand.primary}
+//                         />
+//                       </TouchableOpacity>
+//                     )}
+//                   </AppSection>
+//                 </View>
+          
+
+//         )}
+
+//         {/* ------------------------------ empty state -------------------------- */}
+
+//         {!hasAnything && (
+//           <NoScheduleMessage
+//             onUpdateProfile={
+//               handleUpdateProfile
+//             }
+//           />
+//         )}
+
+//         {/* ----------------------------- quick actions ------------------------- */}
+
+//         <View
+//             style={
+//               styles.section
+//             }
+//           >
+//           <AppSection
+//             title={tSafe(
+//               'quick_actions',
+//               'Quick Actions'
+//             )}
+//           >
+//             <View
+//               style={
+//                 styles.quickActionsRow
+//               }
+//             >
+//               <QuickAction
+//                 icon="calendar-month-outline"
+//                 label={tSafe(
+//                   'schedule',
+//                   'Schedule'
+//                 )}
+//                 onPress={() =>
+//                   navigation.navigate(
+//                     ROUTES.cleaner_schedules
+//                   )
+//                 }
+//                 styles={
+//                   styles
+//                 }
+//                 theme={
+//                   theme
+//                 }
+//               />
+
+//               <QuickAction
+//                 icon="clipboard-text-outline"
+//                 label={tSafe(
+//                   'requests',
+//                   'Requests'
+//                 )}
+//                 onPress={() =>
+//                   navigation.navigate(
+//                     ROUTES.cleaner_all_requests,
+//                     {
+//                       active_requests:
+//                         cleaning_requests,
+//                     }
+//                   )
+//                 }
+//                 styles={
+//                   styles
+//                 }
+//                 theme={
+//                   theme
+//                 }
+//               />
+
+//               <QuickAction
+//                 icon="cash-multiple"
+//                 label={tSafe(
+//                   'payments',
+//                   'Payments'
+//                 )}
+//                 onPress={() =>
+//                   navigation.navigate(
+//                     ROUTES.cleaner_payment_history
+//                   )
+//                 }
+//                 styles={
+//                   styles
+//                 }
+//                 theme={
+//                   theme
+//                 }
+//               />
+
+//               {/* <QuickAction
+//                 icon="account-cog-outline"
+//                 label={tSafe(
+//                   'profile',
+//                   'Profile'
+//                 )}
+//                 onPress={() =>
+//                   navigation.navigate(
+//                     ROUTES.cleaner_profile
+//                   )
+//                 }
+//                 styles={
+//                   styles
+//                 }
+//                 theme={
+//                   theme
+//                 }
+//               /> */}
+//             </View>
+//           </AppSection>
+//           </View>
+//       </Animated.ScrollView>
+//     </SafeAreaView>
+//   );
+// };
+
+// /* ---------------------------------- styles --------------------------------- */
+
+// const createStyles = (theme) => {
+//   const cardShadow = {
+//     shadowColor:
+//       theme.shadow?.color ||
+//       '#000000',
+
+//     shadowOffset: {
+//       width: 0,
+//       height: 6,
+//     },
+
+//     shadowOpacity:
+//       theme.shadow?.opacity ||
+//       0.08,
+
+//     shadowRadius: 14,
+//     elevation: 3,
+//   };
+
+//   return StyleSheet.create({
+//     /* -------------------------------- container ------------------------------- */
+//     // container: {
+//     //   position: 'absolute',
+//     //   top: 0,
+//     //   left: 0,
+//     //   right: 0,
+//     //   zIndex: 9999,
+//     //   elevation: 20,
+//     //   backgroundColor: theme.surface.elevated,
+//     //   borderBottomWidth: 1,
+//     //   borderBottomColor: theme.border.default,
+//     //   paddingTop: 10,
+//     // },
+
+//     container: {
+//       flex: 1,
+//       width: '100%',
+//       backgroundColor: theme.background.default,
+//     },
+
+//     // scrollView: {
+//     //   flex: 1,
+//     // },
+
+//     // scrollContent: {
+//     //   paddingTop: S.sm,
+//     //   paddingBottom: 56,
+//     // },
+
+//     scrollView: {
+//       flex: 1,
+//       width: '100%',
+//     },
+    
+//     scrollContent: {
+//       flexGrow: 1,
+//       paddingTop: S.sm,
+//       paddingBottom: 100,
+//     },
+
+//     /* -------------------------------- loading -------------------------------- */
+
+//     loadingContainer: {
+//       flex: 1,
+//       justifyContent: 'center',
+//       alignItems: 'center',
+//       backgroundColor:
+//         theme.background.default,
+//     },
+
+//     loadingText: {
+//       marginTop: 14,
+//       color:
+//         theme.text.secondary,
+//     },
+
+//     /* -------------------------------- hero ----------------------------------- */
+
+//     heroCard: {
+//       marginHorizontal: S.xl,
+//       marginTop: S.md,
+//       minHeight: 220,
+
+//       backgroundColor:
+//         theme.hero.background,
+
+//       overflow: 'hidden',
+
+//       shadowColor:
+//         theme.hero.background,
+
+//       shadowOffset: {
+//         width: 0,
+//         height: 12,
+//       },
+
+//       shadowOpacity: 0.28,
+//       shadowRadius: 20,
+//       elevation: 8,
+//     },
+
+//     heroContent: {
+//       padding: 22,
+//     },
+
+//     heroOrb: {
+//       position: 'absolute',
+//       borderRadius: R.pill,
+//       backgroundColor:
+//         theme.hero.orb,
+//     },
+
+//     heroOrbOne: {
+//       width: 190,
+//       height: 190,
+//       top: -100,
+//       right: -55,
+//     },
+
+//     heroOrbTwo: {
+//       width: 130,
+//       height: 130,
+//       bottom: -80,
+//       left: -35,
+
+//       backgroundColor:
+//         theme.hero.orbSecondary,
+//     },
+
+//     heroTopRow: {
+//       flexDirection: 'row',
+//       justifyContent: 'space-between',
+//       alignItems: 'center',
+//     },
+
+//     heroLabelRow: {
+//       flexDirection: 'row',
+//       alignItems: 'center',
+//       gap: 6,
+//     },
+
+//     heroLabel: {
+//       letterSpacing: 0.2,
+//     },
+
+//     heroTrendBadge: {
+//       width: 30,
+//       height: 30,
+
+//       borderRadius: R.pill,
+
+//       backgroundColor:
+//         theme.hero.badgeBackground,
+
+//       justifyContent: 'center',
+//       alignItems: 'center',
+//     },
+
+//     heroAmount: {
+//       letterSpacing: -1,
+//       marginTop: 10,
+//     },
+
+//     heroProgressTrack: {
+//       height: 6,
+//       borderRadius: 3,
+
+//       backgroundColor:
+//         theme.hero.progressTrack,
+
+//       marginTop: 18,
+
+//       overflow: 'hidden',
+//     },
+
+//     heroProgressFill: {
+//       height: '100%',
+//       borderRadius: 3,
+
+//       backgroundColor:
+//         theme.hero.progressFill,
+//     },
+
+//     heroFooterRow: {
+//       flexDirection: 'row',
+//       justifyContent: 'space-between',
+//       alignItems: 'center',
+
+//       marginTop: 16,
+//       gap: 10,
+//     },
+
+//     heroSubtitle: {
+//       flex: 1,
+//     },
+
+//     heroCta: {
+//       minHeight: 36,
+//       paddingHorizontal: 12,
+//       borderRadius: R.pill,
+//     },
+//     statsRow: {
+//       flexDirection: 'row',
+//       paddingHorizontal: S.xl,
+//       marginTop: S.xl,
+//       gap: S.md,
+//     },
+
+//     statPillContent: {
+//       alignItems: 'center',
+//       justifyContent: 'center',   
+//       width: '100%', 
+//     },
+
+//     statPill: {
+//       flex: 1,
+//     },
+    
+//     statPillIcon: {
+//       width: 38,
+//       height: 38,
+//       borderRadius: 13,
+//       justifyContent: 'center',
+//       alignItems: 'center',
+//       marginBottom: 10,
+//     },
+    
+//     statPillValue: {
+//       fontSize: 20,
+//       letterSpacing: -0.4,
+//       textAlign: 'center',
+//     },
+    
+//     statPillLabel: {
+//       fontSize: 10,
+//       marginTop: 3,
+//       letterSpacing: 0.6,
+//       textTransform: 'uppercase',
+//       textAlign: 'center',
+//     },
+
+//     /* -------------------------------- sections ------------------------------- */
+
+//     section: {
+//       marginTop: S.xxl,
+//       paddingHorizontal: S.xl,
+//     },
+
+//     listSeparator: {
+//       height: S.md,
+//     },
+
+//     /* ---------------------------- quick actions ----------------------------- */
+
+//     quickActionsRow: {
+//       flexDirection: 'row',
+//       gap: S.md,
+//     },
+
+//     quickAction: {
+//       flex: 1,
+//     },
+
+//     quickActionTouchable: {
+//       alignItems: 'center',
+//       width: '100%',
+//     },
+
+//     quickActionIcon: {
+//       width: 44,
+//       height: 44,
+//       borderRadius: 14,
+
+//       justifyContent: 'center',
+//       alignItems: 'center',
+
+//       marginBottom: 10,
+
+//       backgroundColor:
+//         theme.surface.selected,
+
+//       borderWidth: 1,
+//       borderColor:
+//         theme.border.default,
+//     },
+
+//     quickActionLabel: {
+//       textAlign: 'center',
+//     },
+
+//     /* ------------------------------ notification ---------------------------- */
+
+//     notificationContainer: {
+//       position: 'relative',
+//       marginRight: 12,
+//     },
+
+//     badge: {
+//       position: 'absolute',
+//       top: -4,
+//       right: -4,
+
+//       backgroundColor:
+//         theme.status.error,
+
+//       borderRadius: 10,
+
+//       minWidth: 18,
+//       height: 18,
+
+//       paddingHorizontal: 4,
+
+//       justifyContent: 'center',
+//       alignItems: 'center',
+
+//       borderWidth: 2,
+//       borderColor:
+//         theme.background.default,
+//     },
+
+//     badgeText: {
+//       color:
+//         theme.text.inverse,
+
+//       fontSize: 10,
+//       lineHeight: 13,
+//       fontWeight: '700',
+//     },
+
+//     /* ------------------------- schedule link ------------------------------- */
+
+//     viewAllSchedulesLink: {
+//       flexDirection: 'row',
+//       alignItems: 'center',
+//       justifyContent: 'center',
+
+//       gap: 6,
+
+//       marginTop: S.lg,
+//       paddingVertical: 14,
+
+//       borderRadius: R.md,
+
+//       backgroundColor:
+//         `${theme.brand.primary}0F`,
+
+//       borderWidth: 1,
+
+//       borderColor:
+//         `${theme.brand.primary}22`,
+//     },
+
+//     viewAllSchedulesText: {
+//       color:
+//         theme.brand.primary,
+//     },
+//   });
+// };
+
+// export default Dashboard;
 
 // import React, { useRef, useEffect, useContext, useState } from 'react';
 // import {

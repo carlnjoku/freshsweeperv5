@@ -1787,6 +1787,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import userService from '../../../services/connection/userService';
 import { AuthContext } from '../../../context/AuthContext';
 import { useTheme } from '../../../theme';
+import { getPhotoGuideForRoom } from '../../../utils/roomPhotoGuide';
 import { tSafe } from '../../../utils/tSafe';
 
 const MAX_IMAGES_UPLOAD = 5;
@@ -1900,41 +1901,69 @@ const BeforePhoto = ({
     }
   }, []);
 
+  // useEffect(() => {
+  //   let isMounted = true;
+
+  //   const requestPermissions = async () => {
+  //     try {
+  //       if (permission && !permission.granted) {
+  //         await requestPermission();
+  //       }
+
+  //       const mediaPermission =
+  //         await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+  //       if (
+  //         mediaPermission.status !== 'granted' &&
+  //         isMounted
+  //       ) {
+  //         console.log(
+  //           'Media library permission denied'
+  //         );
+  //       }
+  //     } catch (error) {
+  //       console.error(
+  //         'Permission request error:',
+  //         error
+  //       );
+  //     }
+  //   };
+
+  //   requestPermissions();
+
+  //   return () => {
+  //     isMounted = false;
+  //   };
+  // }, [permission, requestPermission]);
+
+
   useEffect(() => {
     let isMounted = true;
-
+  
     const requestPermissions = async () => {
       try {
+        // Only request camera permission when capturing new photos/videos;
+        // the system photo picker handles selected media without broad library permissions.
         if (permission && !permission.granted) {
           await requestPermission();
         }
-
-        const mediaPermission =
-          await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-        if (
-          mediaPermission.status !== 'granted' &&
-          isMounted
-        ) {
-          console.log(
-            'Media library permission denied'
+      } catch (error) {
+        if (isMounted) {
+          console.error(
+            'Permission request error:',
+            error
           );
         }
-      } catch (error) {
-        console.error(
-          'Permission request error:',
-          error
-        );
       }
     };
-
+  
     requestPermissions();
-
+  
     return () => {
       isMounted = false;
     };
   }, [permission, requestPermission]);
-
+  
   // ------------------------------------------------
   // Fetch existing before photos
   // ------------------------------------------------
@@ -2721,6 +2750,42 @@ const BeforePhoto = ({
             ]}
           />
         </View>
+
+        {/* Required Photo Angles Guide */}
+        <View
+          style={{
+            backgroundColor: '#FEF9C3',
+            borderRadius: 10,
+            padding: 12,
+            marginBottom: 12,
+            borderWidth: 1,
+            borderColor: '#F59E0B',
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 12,
+              fontWeight: '700',
+              color: '#92400E',
+              marginBottom: 6,
+            }}
+          >
+            📸 Capture These Angles (Match After Photos):
+          </Text>
+          {getPhotoGuideForRoom(taskTitle).map((tip, idx) => (
+            <Text
+              key={idx}
+              style={{
+                fontSize: 12,
+                lineHeight: 18,
+                color: '#78350F',
+              }}
+            >
+              {tip}
+            </Text>
+          ))}
+        </View>
+
 
         {/* Existing photos */}
 

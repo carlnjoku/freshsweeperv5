@@ -257,61 +257,6 @@ export default function Bookings({ navigation }) {
     }
   };
 
-  // const fetchReplacementWorkflows = async (
-  //   scheduleList
-  // ) => {
-  //   try {
-  //     if (
-  //       !scheduleList ||
-  //       scheduleList.length === 0
-  //     ) {
-  //       setReplacementWorkflows({});
-  //       return;
-  //     }
-
-  //     const workflowMap = {};
-
-  //     await Promise.all(
-  //       scheduleList.map(async (schedule) => {
-  //         const scheduleId = schedule?._id;
-
-  //         if (!scheduleId) return;
-
-  //         try {
-  //           const response =
-  //             await userService.getReplacementWorkflows(
-  //               scheduleId
-  //             );
-
-  //           const workflows =
-  //             response?.data?.workflows || [];
-
-  //           if (workflows.length > 0) {
-  //             workflowMap[String(scheduleId)] =
-  //               workflows;
-  //           }
-  //         } catch (error) {
-  //           console.error(
-  //             `Error fetching replacement workflows for schedule ${scheduleId}:`,
-  //             error?.response?.data ||
-  //               error?.message ||
-  //               error
-  //           );
-  //         }
-  //       })
-  //     );
-
-  //     setReplacementWorkflows(workflowMap);
-  //   } catch (error) {
-  //     console.error(
-  //       'Error fetching replacement workflows:',
-  //       error
-  //     );
-
-  //     setReplacementWorkflows({});
-  //   }
-  // };
-
 
   const fetchReplacementWorkflows = async (scheduleList) => {
     try {
@@ -526,242 +471,203 @@ export default function Bookings({ navigation }) {
       </View>
 
       <View style={styles.container2}>
-        {/* Booking Tabs */}
-        <View style={styles.tabsContainer}>
-          <TouchableOpacity
-            style={[
-              styles.tab,
-              {
-                borderBottomColor:
-                  currentStep === 1
-                    ? theme.brand.primary
-                    : theme.divider,
-              },
-            ]}
-            onPress={() =>
-              setCurrentStep(1)
-            }
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons
-              name="calendar-blank"
-              size={24}
-              color={
+      {/* Booking Tabs */}
+      <View style={styles.tabsContainer}>
+        <TouchableOpacity
+          style={[
+            styles.tab,
+            {
+              borderBottomColor:
                 currentStep === 1
                   ? theme.brand.primary
-                  : theme.icon.muted
-              }
-            />
-
-            <AppText
-              variant="caption"
-              style={styles.tabText}
-            >
-              {tSafe(
-                'up_coming',
-                'Up Coming'
-              )}
-            </AppText>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.tab,
-              {
-                borderBottomColor:
-                  currentStep === 2
-                    ? theme.brand.primary
-                    : theme.divider,
-              },
-            ]}
-            onPress={() =>
-              setCurrentStep(2)
+                  : theme.divider,
+            },
+          ]}
+          onPress={() => setCurrentStep(1)}
+          activeOpacity={0.7}
+        >
+          <MaterialCommunityIcons
+            name="calendar-blank"
+            size={22}
+            color={
+              currentStep === 1
+                ? theme.brand.primary
+                : theme.icon.muted
             }
-            activeOpacity={0.7}
+          />
+
+          <AppText
+            variant="caption"
+            style={styles.tabText}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
           >
-            <MaterialCommunityIcons
-              name="progress-clock"
-              size={24}
-              color={
+            {tSafe('up_coming', 'Upcoming')}
+          </AppText>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.tab,
+            {
+              borderBottomColor:
                 currentStep === 2
                   ? theme.brand.primary
-                  : theme.icon.muted
-              }
-            />
-
-            <AppText
-              variant="caption"
-              style={styles.tabText}
-            >
-              {tSafe(
-                'in_progress',
-                'In Progress'
-              )}
-            </AppText>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.tab,
-              {
-                borderBottomColor:
-                  currentStep === 3
-                    ? theme.brand.primary
-                    : theme.divider,
-              },
-            ]}
-            onPress={() =>
-              setCurrentStep(3)
+                  : theme.divider,
+            },
+          ]}
+          onPress={() => setCurrentStep(2)}
+          activeOpacity={0.7}
+        >
+          <MaterialCommunityIcons
+            name="progress-clock"
+            size={22}
+            color={
+              currentStep === 2
+                ? theme.brand.primary
+                : theme.icon.muted
             }
-            activeOpacity={0.7}
+          />
+
+          <AppText
+            variant="caption"
+            style={styles.tabText}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
           >
-            <MaterialCommunityIcons
-              name="clock-alert-outline"
-              size={24}
-              color={
+            {tSafe('in_progress', 'In Progress')}
+          </AppText>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.tab,
+            {
+              borderBottomColor:
                 currentStep === 3
                   ? theme.brand.primary
-                  : theme.icon.muted
-              }
-            />
-
-            <AppText
-              variant="caption"
-              style={styles.tabText}
-            >
-              {tSafe(
-                'pending_review_tab',
-                'Pending Review'
-              )}
-            </AppText>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.tab,
-              {
-                borderBottomColor:
-                  currentStep === 4
-                    ? theme.brand.primary
-                    : theme.divider,
-              },
-            ]}
-            onPress={() =>
-              setCurrentStep(4)
+                  : theme.divider,
+            },
+          ]}
+          onPress={() => setCurrentStep(3)}
+          activeOpacity={0.7}
+        >
+          <MaterialCommunityIcons
+            name="clock-alert-outline"
+            size={22}
+            color={
+              currentStep === 3
+                ? theme.brand.primary
+                : theme.icon.muted
             }
-            activeOpacity={0.7}
+          />
+
+          <AppText
+            variant="caption"
+            style={styles.tabText}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
           >
-            <MaterialCommunityIcons
-              name="history"
-              size={24}
-              color={
+            {tSafe('in_review', 'In Review')}
+          </AppText>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.tab,
+            {
+              borderBottomColor:
                 currentStep === 4
                   ? theme.brand.primary
-                  : theme.icon.muted
-              }
-            />
-
-            <AppText
-              variant="caption"
-              style={styles.tabText}
-            >
-              {tSafe(
-                'history',
-                'History'
-              )}
-            </AppText>
-          </TouchableOpacity>
-        </View>
-
-        {/* Booking Content */}
-        {loading ? (
-          <ActivityIndicator
-            size="large"
-            color={theme.brand.primary}
-            style={styles.loading}
-          />
-        ) : (
-          <View style={styles.container}>
-            {currentStep === 1 && (
-              <Upcoming
-                schedules={
-                  upcoming_schedules
-                }
-                currency={
-                  geolocationData?.currency_symbol
-                }
-                handleEditSchedule={
-                  openEditModal
-                }
-                replacementWorkflows={
-                  replacementWorkflows
-                }
-              />
-            )}
-
-            {currentStep === 2 && (
-              <Ongoing
-                schedules={
-                  ongoing_schedules
-                }
-              />
-            )}
-
-            {currentStep === 3 && (
-              <PendingReview
-                schedules={
-                  pendingReviewSchedules
-                }
-                onStatusUpdate={
-                  handleStatusUpdate
-                }
-              />
-            )}
-
-            {currentStep === 4 && (
-              <History
-                schedules={
-                  history_schedules
-                }
-              />
-            )}
-          </View>
-        )}
-
-        {/* New Schedule Floating Button */}
-        {apartments.length > 0 && (
-          <TouchableOpacity
-            style={styles.floatingButton}
-            onPress={() =>
-              handleCreateSchedule(true)
+                  : theme.divider,
+            },
+          ]}
+          onPress={() => setCurrentStep(4)}
+          activeOpacity={0.7}
+        >
+          <MaterialCommunityIcons
+            name="history"
+            size={22}
+            color={
+              currentStep === 4
+                ? theme.brand.primary
+                : theme.icon.muted
             }
-            activeOpacity={0.85}
-          >
-            <MaterialCommunityIcons
-              name="plus"
-              size={24}
-              color={
-                theme.button.primaryText
-              }
-            />
+          />
 
-            <AppText
-              variant="label"
-              color={
-                theme.button.primaryText
-              }
-              style={
-                styles.floatingButtonText
-              }
-            >
-              {tSafe(
-                'new_schedule',
-                'New Schedule'
-              )}
-            </AppText>
-          </TouchableOpacity>
-        )}
+          <AppText
+            variant="caption"
+            style={styles.tabText}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+          >
+            {tSafe('history', 'History')}
+          </AppText>
+        </TouchableOpacity>
       </View>
+
+  {/* Booking Content */}
+  {loading ? (
+    <ActivityIndicator
+      size="large"
+      color={theme.brand.primary}
+      style={styles.loading}
+    />
+  ) : (
+    <View style={styles.container}>
+      {currentStep === 1 && (
+        <Upcoming
+          schedules={upcoming_schedules}
+          currency={geolocationData?.currency_symbol}
+          handleEditSchedule={openEditModal}
+          replacementWorkflows={replacementWorkflows}
+        />
+      )}
+
+      {currentStep === 2 && (
+        <Ongoing schedules={ongoing_schedules} />
+      )}
+
+      {currentStep === 3 && (
+        <PendingReview
+          schedules={pendingReviewSchedules}
+          onStatusUpdate={handleStatusUpdate}
+        />
+      )}
+
+      {currentStep === 4 && (
+        <History schedules={history_schedules} />
+      )}
+    </View>
+  )}
+
+  {/* New Schedule Floating Button */}
+  {apartments.length > 0 && (
+    <TouchableOpacity
+      style={styles.floatingButton}
+      onPress={() => handleCreateSchedule(true)}
+      activeOpacity={0.85}
+    >
+      <MaterialCommunityIcons
+        name="plus"
+        size={24}
+        color={theme.button.primaryText}
+      />
+
+      <AppText
+        variant="label"
+        color={theme.button.primaryText}
+        style={styles.floatingButtonText}
+      >
+        {tSafe('new_schedule', 'New Schedule')}
+      </AppText>
+    </TouchableOpacity>
+  )}
+</View>
 
       {/* Edit Modal */}
       <Modal
@@ -786,11 +692,19 @@ export default function Bookings({ navigation }) {
         visible={modalVisible}
         animationType="slide"
       >
-        <NewBooking
+        {/* <NewBooking
           close_modal={
             handleCloseCreateBooking
           }
           mode="create"
+        /> */}
+        <NewBooking
+          close_modal={handleCloseCreateBooking}
+          mode="create"
+          onEditConflictingSchedule={(conflictingSchedule) => {
+            setEditScheduleData(conflictingSchedule);
+            handleEditSchedule(true);
+          }}
         />
       </Modal>
     </View>
@@ -899,6 +813,25 @@ const createStyles = (theme) =>
       fontSize: 15,
       fontWeight: '600',
       marginLeft: 8,
+    },
+
+    tab: {
+      flex: 1,
+      minWidth: 0,               // ← allows children to shrink
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 12,
+      paddingHorizontal: 4,      // ← a bit of breathing room
+      borderBottomWidth: 2,
+    },
+    
+    tabText: {
+      marginTop: 4,
+      fontSize: 14,              // ← was likely 11 or 12
+      lineHeight: 13,
+      textAlign: 'center',
+      paddingHorizontal: 2,      // ← prevents ellipsis clipping
+      // no flexShrink: 1 on the text — let numberOfLines handle it
     },
   });
 

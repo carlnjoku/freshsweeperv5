@@ -35,6 +35,7 @@ import { useNavigation } from "@react-navigation/native";
 import "react-native-get-random-values";
 import { v4 as uuidv4 } from "uuid";
 import moment from "moment";
+import tzlookup from "tz-lookup";  
 
 import { AuthContext } from "../../context/AuthContext";
 import userService from "../../services/connection/userService";
@@ -104,6 +105,41 @@ const getRoomIcon = (type) => {
   }
 };
 
+/*
+ * Device-timezone fallback. Used when coordinates are missing
+ * or tz-lookup can't resolve (e.g. open ocean, invalid input).
+ */
+const DEVICE_TIMEZONE =
+  typeof Intl !== "undefined" &&
+  Intl.DateTimeFormat
+    ? Intl.DateTimeFormat().resolvedOptions().timeZone
+    : "UTC";
+
+/*
+ * Resolve the IANA timezone string for a coordinate pair.
+ *   resolveTimezone(40.7234, -74.2246) → "America/New_York"
+ */
+const resolveTimezone = (latitude, longitude) => {
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude)
+  ) {
+    return DEVICE_TIMEZONE;
+  }
+
+  try {
+    return (
+      tzlookup(latitude, longitude) ||
+      DEVICE_TIMEZONE
+    );
+  } catch (error) {
+    console.warn(
+      "[AddProperty] Could not resolve timezone:",
+      error?.message
+    );
+    return DEVICE_TIMEZONE;
+  }
+};
 
 const getShadow = (theme) => ({
   shadowColor:
@@ -358,6 +394,7 @@ export default function AddProperty() {
     setCity,
   ] = useState(null);
 
+  const [timezone, setTimezone] = useState(null);   // ← add this
   const [
     coordinates,
     setCoordinates,
@@ -756,7 +793,7 @@ export default function AddProperty() {
       setLatitude(latitude);
       setLongitude(longitude);
       setAddress(selectedAddress);
-  
+      setTimezone(resolveTimezone(latitude, longitude));   // ← add
       setAutocompleteError(null);
   
       setErrors(previous => ({
@@ -770,7 +807,7 @@ export default function AddProperty() {
       setCoordinates(null);
       setLatitude(null);
       setLongitude(null);
-  
+      setTimezone(null);   // ← add
       setAutocompleteError(
         tSafe(
           'failed_verify_address',
@@ -810,6 +847,7 @@ export default function AddProperty() {
       setCoordinates(null);
       setLatitude(null);
       setLongitude(null);
+      setTimezone(null);   // ← add
 
       setErrors(
         (previous) => ({
@@ -841,7 +879,7 @@ export default function AddProperty() {
       setLongitude(
         coords.longitude
       );
-
+      setTimezone(resolveTimezone(coords.latitude, coords.longitude));   // ← add
       setErrors(
         (previous) => ({
           ...previous,
@@ -1406,7 +1444,14 @@ export default function AddProperty() {
             ),
 
           apt_type: aptType,
-
+          // Timezone resolved from the verified coordinates.
+          // Falls back to the device timezone if lookups failed.
+          timezone:
+          timezone ||
+          resolveTimezone(
+            coordinates.latitude,
+            coordinates.longitude
+          ),
           preferredCleaners:
             preferredCleaners.map(
               (cleaner) => ({
@@ -1641,7 +1686,34 @@ export default function AddProperty() {
             }
           />
         )}
+        {hasVerifiedAddress && timezone && (
+          <View style={styles.verifiedAddress}>
+            <View style={styles.verifiedIcon}>
+              <Icon
+                source="clock-outline"
+                size={15}
+                color={theme.status.success}
+              />
+            </View>
 
+            <View style={styles.verifiedContent}>
+              <AppText
+                variant="caption"
+                style={styles.verifiedTitle}
+              >
+                {tSafe('property_timezone', 'Property timezone')}
+              </AppText>
+
+              <AppText
+                variant="caption"
+                style={{ color: theme.text.secondary }}
+                numberOfLines={2}
+              >
+                {timezone}
+              </AppText>
+            </View>
+          </View>
+        )}
         {hasPermission ===
           false && (
           <View
@@ -1979,7 +2051,7 @@ export default function AddProperty() {
         style={
           styles.safeArea
         }
-        edges={["top"]}
+        edges={[]}
       >
         <StatusBar
           backgroundColor={
@@ -2053,8 +2125,8 @@ export default function AddProperty() {
                   }
                 >
                   {tSafe(
-                    "add_apartment",
-                    "Add Apartment"
+                    "add_property",
+                    "Add Property"
                   )}
                 </AppText>
 
@@ -2877,7 +2949,8 @@ export default function AddProperty() {
                       }}
                     /> */}
 
-                      <View ref={instructionContainerRef} collapsable={false}>
+                      {/* <View ref={instructionContainerRef} collapsable={false}> */}
+                      <View>
                         <TextInput
                           mode="outlined"
                           label={tSafe(
@@ -2899,23 +2972,23 @@ export default function AddProperty() {
                           textColor={theme.input.text}
                           placeholderTextColor={theme.input.placeholder}
                           style={styles.multilineInput}
-                          onFocus={() => {
-                            setErrors((previous) => ({
-                              ...previous,
-                              instructions: null,
-                            }));
+                          // onFocus={() => {
+                          //   setErrors((previous) => ({
+                          //     ...previous,
+                          //     instructions: null,
+                          //   }));
 
-                            setTimeout(() => {
-                              instructionContainerRef.current?.measureInWindow(
-                                (x, y, width, height) => {
-                                  scrollViewRef.current?.scrollTo({
-                                    y: Math.max(0, y + height - 200),
-                                    animated: true,
-                                  });
-                                }
-                              );
-                            }, 300);
-                          }}
+                          //   setTimeout(() => {
+                          //     instructionContainerRef.current?.measureInWindow(
+                          //       (x, y, width, height) => {
+                          //         scrollViewRef.current?.scrollTo({
+                          //           y: Math.max(0, y + height - 200),
+                          //           animated: true,
+                          //         });
+                          //       }
+                          //     );
+                          //   }, 300);
+                          // }}
                         />
                       </View>
 
@@ -2924,8 +2997,55 @@ export default function AddProperty() {
                         errors.instructions
                       }
                     />
-
+                    <View style={{marginTop:10}}>
                     <TextInput
+                      label={tSafe(
+                        "mobile_phone_number",
+                        "Mobile Phone Number"
+                      )}
+                      placeholder={tSafe(
+                        "phone_placeholder",
+                        "(123) 456-7890"
+                      )}
+                      mode="outlined"
+                      keyboardType="phone-pad"
+                      returnKeyType="done"
+                      blurOnSubmit
+                      onSubmitEditing={Keyboard.dismiss}
+                      value={phoneNumber}
+                      onChangeText={handleInputChange}
+                      textColor={theme.input.text}
+                      placeholderTextColor={theme.input.placeholder}
+                      outlineColor={
+                        errors.contact_phone
+                          ? theme.status.error
+                          : theme.input.border
+                      }
+                      activeOutlineColor={
+                        errors.contact_phone
+                          ? theme.status.error
+                          : theme.input.focus
+                      }
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: theme.input.background,
+                        },
+                      ]}
+                      onFocus={() => {
+                        setErrors((previous) => ({
+                          ...previous,
+                          contact_phone: null,
+                        }));
+                      }}
+                      error={!!errors.contact_phone}
+                      maxLength={14}
+                      theme={paperTheme}
+                    />
+                    </View>
+                    <FieldError message={errors.contact_phone} />
+
+                    {/* <TextInput
                       label={tSafe(
                         "contact_phone_label",
                         "Contact Phone Number"
@@ -2964,7 +3084,7 @@ export default function AddProperty() {
                       message={
                         errors.contact_phone
                       }
-                    />
+                    /> */}
                   </View>
                 </AppCard>
 
@@ -3115,8 +3235,8 @@ export default function AddProperty() {
 
                 <AppButton
                   title={tSafe(
-                    "add_apartment",
-                    "Add Apartment"
+                    "add_apartment_",
+                    "Add Property"
                   )}
                   variant="primary"
                   loading={loading}

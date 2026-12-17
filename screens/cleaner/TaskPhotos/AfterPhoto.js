@@ -45,6 +45,7 @@ import React, {
   import ROUTES from '../../../constants/routes';
   import CustomActivityIndicator from '../../../components/shared/CuustomActivityIndicator';
   import formatRoomTitle from '../../../utils/formatRoomTitle';
+  import { getPhotoGuideForRoom } from '../../../utils/roomPhotoGuide';
   import { tSafe } from '../../../utils/tSafe';
   
   const { width } = Dimensions.get('window');
@@ -128,6 +129,7 @@ import React, {
       photosArray,
       onDelete,
       isReadOnly = false,
+      damagedItems = [],
       styles,
       colors,
     }) => {
@@ -181,7 +183,26 @@ import React, {
               transition={300}
               contentFit="cover"
             />
-  
+            {damagedItems
+              .filter((d) => d.photo_url === photo.img_url && d.box_2d?.length === 4)
+              .map((damage, bIdx) => (
+                <View
+                  key={`box-${bIdx}`}
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    top: `${damage.box_2d[0] / 10}%`,
+                    left: `${damage.box_2d[1] / 10}%`,
+                    height: `${(damage.box_2d[2] - damage.box_2d[0]) / 10}%`,
+                    width: `${(damage.box_2d[3] - damage.box_2d[1]) / 10}%`,
+                    borderWidth: 2,
+                    borderColor: '#EF4444',
+                    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                    borderRadius: 4,
+                  }}
+                />
+              ))}
+
             {!isReadOnly && (
               <TouchableOpacity
                 onPress={handleDelete}
@@ -334,6 +355,7 @@ import React, {
       roomData.tasks?.filter((task) => task.value).length || 0;
   
     const photoCount = roomData.photos?.length || 0;
+    const aiInspection = roomData.ai_inspection || null;
   
     const photoTarget = room.isExtra
       ? 0
@@ -391,7 +413,7 @@ import React, {
               {room.name}
             </Text>
   
-            <View style={styles.roomMeta}>
+            {/* <View style={styles.roomMeta}>
               <View
                 style={[
                   styles.statusChip,
@@ -420,7 +442,79 @@ import React, {
                       )}
                 </Text>
               </View>
+            </View> */}
+            <View style={styles.roomMeta}>
+            
+            {/* Existing statusChip */}
+            <View
+              style={[
+                styles.statusChip,
+                complete ? styles.statusChipComplete : styles.statusChipInProgress,
+              ]}
+            >
+              <View
+                style={[
+                  styles.statusDot,
+                  { backgroundColor: complete ? colors.success : colors.warning },
+                ]}
+              />
+              <Text style={styles.statusChipText}>
+                {complete
+                  ? tSafe('complete_status', 'Complete')
+                  : tSafe('in_progress_status', 'In Progress')}
+              </Text>
             </View>
+
+            {/* 👇 NEW: AI Cleanliness Score Pill */}
+            {aiInspection?.status === 'completed' && (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  marginLeft: 6,
+                  paddingHorizontal: 8,
+                  paddingVertical: 4,
+                  borderRadius: 12,
+                  backgroundColor: aiInspection.passed
+                    ? `${colors.success}20`
+                    : `${colors.error}20`,
+                }}
+              >
+                <Ionicons
+                  name={aiInspection.passed ? 'sparkles' : 'warning'}
+                  size={11}
+                  color={aiInspection.passed ? colors.success : colors.error}
+                />
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '700',
+                    marginLeft: 4,
+                    color: aiInspection.passed ? colors.success : colors.error,
+                  }}
+                >
+                  AI {aiInspection.cleanliness_score}/10
+                </Text>
+              </View>
+            )}
+
+            {aiInspection?.status === 'pending' && photoCount > 0 && (
+              <View
+                style={{
+                  marginLeft: 6,
+                  paddingHorizontal: 8,
+                  paddingVertical: 4,
+                  borderRadius: 12,
+                  backgroundColor: colors.primaryLight,
+                }}
+              >
+                <Text style={{ fontSize: 10, fontWeight: '600', color: colors.primary }}>
+                  AI Checking...
+                </Text>
+              </View>
+            )}
+          </View>
+
           </View>
   
           <View style={styles.roomStats}>
@@ -527,6 +621,7 @@ import React, {
     isRoomComplete,
     markRoomComplete,
     openCamera,
+    onRefreshInspection,
     colors,
     styles,
   }) => {
@@ -535,6 +630,8 @@ import React, {
   
     const scrollRef = useRef(null);
     const scrollOffsetRef = useRef(0);
+
+    
   
     useEffect(() => {
       if (
@@ -558,6 +655,21 @@ import React, {
     ).length;
   
     const roomComplete = isRoomComplete(room);
+
+    const aiInspection = roomData.ai_inspection || null;
+    const [checkingAi, setCheckingAi] = useState(false);
+
+    const handleManualRecheck = async () => {
+      if (!onRefreshInspection || checkingAi) return;
+      setCheckingAi(true);
+      try {
+        await onRefreshInspection();
+      } finally {
+        setCheckingAi(false);
+      }
+    };
+
+    // const aiInspection = roomData.ai_inspection || null;
   
     return (
       <View style={styles.workspace}>
@@ -618,6 +730,466 @@ import React, {
           showsVerticalScrollIndicator={false}
           removeClippedSubviews={false}
         >
+          
+
+          {/* Pending Card with Immediate Refresh Button */}
+          {aiInspection?.status === 'pending' && roomPhotos.length > 0 && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                padding: 14,
+                marginBottom: 14,
+                borderRadius: 12,
+                backgroundColor: colors.primaryLight,
+                borderWidth: 1,
+                borderColor: colors.primary,
+              }}
+            >
+              <ActivityIndicator size="small" color={colors.primary} />
+              <Text
+                style={{
+                  marginLeft: 10,
+                  fontSize: 13,
+                  fontWeight: '600',
+                  color: colors.primary,
+                  flex: 1,
+                }}
+              >
+                AI Quality Inspector is reviewing your photos...
+              </Text>
+
+              <TouchableOpacity
+                onPress={handleManualRecheck}
+                disabled={checkingAi}
+                activeOpacity={0.75}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: colors.primary,
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  marginLeft: 8,
+                }}
+              >
+                <Ionicons name="refresh" size={14} color="#FFFFFF" />
+                <Text
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: 12,
+                    fontWeight: '700',
+                    marginLeft: 4,
+                  }}
+                >
+                  {checkingAi ? 'Checking...' : 'Check Now'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+
+          {aiInspection?.status === 'completed' && (
+            <View
+              style={{
+                padding: 14,
+                marginBottom: 14,
+                borderRadius: 12,
+                backgroundColor: aiInspection.passed
+                  ? `${colors.success}15`
+                  : `${colors.error}15`,
+                borderWidth: 1,
+                borderColor: aiInspection.passed ? colors.success : colors.error,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 6,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons
+                    name={aiInspection.passed ? 'checkmark-circle' : 'alert-circle'}
+                    size={20}
+                    color={aiInspection.passed ? colors.success : colors.error}
+                  />
+                  <Text
+                    style={{
+                      marginLeft: 6,
+                      fontSize: 15,
+                      fontWeight: '800',
+                      color: aiInspection.passed ? colors.success : colors.error,
+                    }}
+                  >
+                    {aiInspection.passed
+                      ? 'AI Quality Verified'
+                      : 'AI Check: Action Needed'}
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 3,
+                    borderRadius: 8,
+                    backgroundColor: aiInspection.passed ? colors.success : colors.error,
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                    {aiInspection.cleanliness_score}/10
+                  </Text>
+                </View>
+              </View>
+
+              {!!aiInspection.summary && (
+                <Text
+                  style={{
+                    fontSize: 13,
+                    lineHeight: 19,
+                    color: colors.text,
+                    marginBottom: aiInspection.flagged_issues?.length > 0 ? 8 : 0,
+                  }}
+                >
+                  {aiInspection.summary}
+                </Text>
+              )}
+
+
+              {Array.isArray(aiInspection.flagged_issues) &&
+                aiInspection.flagged_issues.length > 0 && (
+                  <View style={{ marginTop: 4 }}>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: colors.error,
+                        marginBottom: 4,
+                      }}
+                    >
+                      Please fix and retake photos:
+                    </Text>
+                    {aiInspection.flagged_issues.map((issue, idx) => (
+                      <Text
+                        key={`flag-${idx}`}
+                        style={{
+                          fontSize: 12.5,
+                          lineHeight: 18,
+                          color: colors.text,
+                          marginLeft: 4,
+                          marginBottom: 2,
+                        }}
+                      >
+                        • {issue}
+                      </Text>
+                    ))}
+                    {!aiInspection.passed && (
+                      <TouchableOpacity
+                        onPress={handleManualRecheck}
+                        disabled={checkingAi}
+                        activeOpacity={0.8}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          marginTop: 10,
+                          paddingVertical: 8,
+                          paddingHorizontal: 12,
+                          borderRadius: 8,
+                          backgroundColor: colors.card,
+                          borderWidth: 1,
+                          borderColor: colors.error,
+                        }}
+                      >
+                        <Ionicons name="refresh" size={15} color={colors.error} />
+                        <Text
+                          style={{
+                            marginLeft: 6,
+                            fontSize: 12.5,
+                            fontWeight: '700',
+                            color: colors.error,
+                          }}
+                        >
+                          {checkingAi ? 'Refreshing Status...' : 'Refresh AI Status'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                  </View>
+                )}
+                
+
+            </View>
+          )}
+
+          {/* 👇 NEW: AI DAMAGED ITEMS & BOUNDING BOX CARD */}
+          {Array.isArray(aiInspection?.damaged_items) &&
+            aiInspection.damaged_items.length > 0 && (
+              <View
+                style={{
+                  padding: 14,
+                  marginBottom: 14,
+                  borderRadius: 12,
+                  backgroundColor: `${colors.warning}15`,
+                  borderWidth: 1,
+                  borderColor: colors.warning,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    marginBottom: 8,
+                  }}
+                >
+                  <Ionicons name="alert-circle" size={20} color={colors.warning} />
+                  <Text
+                    style={{
+                      marginLeft: 6,
+                      fontSize: 14.5,
+                      fontWeight: '800',
+                      color: colors.warning,
+                    }}
+                  >
+                    Property Damage Flagged ({aiInspection.damaged_items.length})
+                  </Text>
+                </View>
+
+                {aiInspection.damaged_items.map((damage, dIdx) => (
+                  <View
+                    key={`dmg-${dIdx}`}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: colors.card,
+                      borderRadius: 10,
+                      padding: 10,
+                      marginBottom:
+                        dIdx < aiInspection.damaged_items.length - 1 ? 8 : 0,
+                      borderWidth: 1,
+                      borderColor: colors.cardBorder,
+                    }}
+                  >
+                    {!!damage.photo_url && (
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={() => {
+                          const targetIdx = roomPhotos.findIndex(
+                            (p) => p.img_url === damage.photo_url
+                          );
+                          openImageViewer(
+                            roomPhotos.length > 0
+                              ? roomPhotos
+                              : [{ img_url: damage.photo_url }],
+                            targetIdx >= 0 ? targetIdx : 0,
+                            room.id
+                          );
+                        }}
+                        style={{
+                          width: 68,
+                          height: 68,
+                          borderRadius: 8,
+                          overflow: 'hidden',
+                          marginRight: 10,
+                          position: 'relative',
+                        }}
+                      >
+                        <Image
+                          source={{ uri: damage.photo_url }}
+                          style={{ width: '100%', height: '100%' }}
+                          contentFit="cover"
+                        />
+
+                        {/* Red 2D Bounding Box Overlay */}
+                        {damage.box_2d?.length === 4 && (
+                          <View
+                            pointerEvents="none"
+                            style={{
+                              position: 'absolute',
+                              top: `${damage.box_2d[0] / 10}%`,
+                              left: `${damage.box_2d[1] / 10}%`,
+                              height: `${(damage.box_2d[2] - damage.box_2d[0]) / 10}%`,
+                              width: `${(damage.box_2d[3] - damage.box_2d[1]) / 10}%`,
+                              borderWidth: 2,
+                              borderColor: '#EF4444',
+                              backgroundColor: 'rgba(239, 68, 68, 0.18)',
+                              borderRadius: 3,
+                            }}
+                          />
+                        )}
+                      </TouchableOpacity>
+                    )}
+
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: '700',
+                          color: colors.text,
+                        }}
+                      >
+                        {damage.item} • {damage.damage_type}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          lineHeight: 17,
+                          color: colors.secondaryText,
+                          marginTop: 2,
+                        }}
+                      >
+                        {damage.description}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+
+                    {/* 👇 NEW: AI MISSING ITEMS & BASELINE PROOF CARD */}
+                    {Array.isArray(aiInspection?.missing_items) &&
+            aiInspection.missing_items.length > 0 && (
+              <View
+                style={{
+                  padding: 14,
+                  marginBottom: 14,
+                  borderRadius: 12,
+                  backgroundColor: '#7C3AED15',
+                  borderWidth: 1,
+                  borderColor: '#7C3AED',
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    marginBottom: 8,
+                  }}
+                >
+                  <Ionicons name="search-circle" size={21} color="#7C3AED" />
+                  <Text
+                    style={{
+                      marginLeft: 6,
+                      fontSize: 14.5,
+                      fontWeight: '800',
+                      color: '#7C3AED',
+                    }}
+                  >
+                    Missing Items Detected ({aiInspection.missing_items.length})
+                  </Text>
+                </View>
+
+                {aiInspection.missing_items.map((missing, mIdx) => (
+                  <View
+                    key={`miss-${mIdx}`}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: colors.card,
+                      borderRadius: 10,
+                      padding: 10,
+                      marginBottom:
+                        mIdx < aiInspection.missing_items.length - 1 ? 8 : 0,
+                      borderWidth: 1,
+                      borderColor: colors.cardBorder,
+                    }}
+                  >
+                    {!!missing.baseline_photo_url && (
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={() =>
+                          openImageViewer(
+                            [{ img_url: missing.baseline_photo_url }],
+                            0,
+                            room.id
+                          )
+                        }
+                        style={{
+                          width: 68,
+                          height: 68,
+                          borderRadius: 8,
+                          overflow: 'hidden',
+                          marginRight: 10,
+                          position: 'relative',
+                        }}
+                      >
+                        <Image
+                          source={{ uri: missing.baseline_photo_url }}
+                          style={{ width: '100%', height: '100%' }}
+                          contentFit="cover"
+                        />
+
+                        {/* Bounding Box Showing Where Item Was Last Seen */}
+                        {missing.box_2d?.length === 4 && (
+                          <View
+                            pointerEvents="none"
+                            style={{
+                              position: 'absolute',
+                              top: `${missing.box_2d[0] / 10}%`,
+                              left: `${missing.box_2d[1] / 10}%`,
+                              height: `${(missing.box_2d[2] - missing.box_2d[0]) / 10}%`,
+                              width: `${(missing.box_2d[3] - missing.box_2d[1]) / 10}%`,
+                              borderWidth: 2,
+                              borderColor: '#7C3AED',
+                              backgroundColor: 'rgba(124, 58, 237, 0.18)',
+                              borderRadius: 3,
+                            }}
+                          />
+                        )}
+
+                        <View
+                          style={{
+                            position: 'absolute',
+                            bottom: 2,
+                            left: 2,
+                            right: 2,
+                            backgroundColor: 'rgba(0,0,0,0.7)',
+                            paddingVertical: 1,
+                            borderRadius: 3,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              color: '#FFFFFF',
+                              fontSize: 8.5,
+                              fontWeight: '700',
+                              textAlign: 'center',
+                            }}
+                          >
+                            Baseline
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                    )}
+
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: '700',
+                          color: colors.text,
+                        }}
+                      >
+                        {missing.item}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          lineHeight: 17,
+                          color: colors.secondaryText,
+                          marginTop: 2,
+                        }}
+                      >
+                        {missing.description}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+
           {/* Photos */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
@@ -657,7 +1229,43 @@ import React, {
                     'Take photos of the same areas as your before photos'
                   )}
             </Text>
-  
+
+            {!isExtraRoom && (
+              <View
+                style={{
+                  backgroundColor: '#FEF9C3',
+                  borderRadius: 10,
+                  padding: 12,
+                  marginBottom: 14,
+                  borderWidth: 1,
+                  borderColor: '#F59E0B',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: '#92400E',
+                    marginBottom: 6,
+                  }}
+                >
+                  📸 Required Angles for AI Quality Check:
+                </Text>
+                {getPhotoGuideForRoom(room.id).map((tip, idx) => (
+                  <Text
+                    key={idx}
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 18,
+                      color: '#78350F',
+                    }}
+                  >
+                    {tip}
+                  </Text>
+                ))}
+              </View>
+            )}
+
             <View style={styles.photoGallery}>
               <FlatList
                 data={roomPhotos}
@@ -675,6 +1283,7 @@ import React, {
                     openImageViewer={openImageViewer}
                     invertPercentage={invertPercentage}
                     isReadOnly={isReadOnly}
+                    damagedItems={aiInspection?.damaged_items || []}
                     styles={styles}
                     colors={colors}
                   />
@@ -890,36 +1499,46 @@ import React, {
               <View style={styles.requirementItem}>
                 <Ionicons
                   name={
-                    roomPhotos.length >= MINIMUM_ROOM_PHOTOS
+                    aiInspection?.passed === true
                       ? 'checkmark-circle'
-                      : 'ellipse-outline'
+                      : aiInspection?.status === 'pending'
+                        ? 'time-outline'
+                        : aiInspection?.passed === false
+                          ? 'close-circle'
+                          : 'ellipse-outline'
                   }
                   size={20}
                   color={
-                    roomPhotos.length >= MINIMUM_ROOM_PHOTOS
+                    aiInspection?.passed === true
                       ? colors.success
-                      : colors.icon
+                      : aiInspection?.passed === false
+                        ? colors.error
+                        : colors.icon
                   }
                 />
-  
+
                 <Text
                   style={[
                     styles.requirementText,
-                    roomPhotos.length >= MINIMUM_ROOM_PHOTOS &&
+                    aiInspection?.passed === true &&
                       styles.requirementTextCompleted,
+                    aiInspection?.passed === false && {
+                      color: colors.error,
+                      fontWeight: '600',
+                    },
                   ]}
                 >
-                  {tSafe(
-                    'minimum_photos',
-                    'Minimum 3 photos ({count}/{total})',
-                    {
-                      count: roomPhotos.length,
-                      total: MINIMUM_ROOM_PHOTOS,
-                    }
-                  )}
+                  {aiInspection?.passed === true
+                    ? `AI Quality Check Passed (${aiInspection.cleanliness_score}/10)`
+                    : aiInspection?.status === 'pending'
+                      ? 'AI Quality Check in progress...'
+                      : aiInspection?.passed === false
+                        ? `AI Quality Check Failed (${aiInspection.cleanliness_score}/10) — Fix issues & retake photos`
+                        : 'AI Quality Check (upload 3+ photos to verify)'}
                 </Text>
               </View>
             )}
+
   
             <View style={styles.requirementItem}>
               <Ionicons
@@ -1003,14 +1622,18 @@ import React, {
                     )}
                   </Text>
   
-                  <Text
-                    style={styles.markCompleteButtonSub}
-                  >
-                    {tSafe(
-                      'all_requirements_met',
-                      'All requirements are met ✓'
-                    )}
+                  <Text style={styles.incompleteRequirementsSub}>
+                    {!isExtraRoom && roomPhotos.length < MINIMUM_ROOM_PHOTOS
+                      ? `${MINIMUM_ROOM_PHOTOS - roomPhotos.length} more photos needed`
+                      : roomTasks.some((task) => !task.value)
+                        ? `${roomTasks.filter((task) => !task.value).length} more tasks remaining`
+                        : !isExtraRoom && aiInspection?.status === 'pending'
+                          ? 'Waiting for AI Quality Check to finish...'
+                          : !isExtraRoom && aiInspection?.passed !== true
+                            ? 'Fix flagged AI issues and retake photos to unlock'
+                            : ''}
                   </Text>
+
                 </View>
               </TouchableOpacity>
             )
@@ -1220,30 +1843,54 @@ import React, {
     // Camera and media permissions
     // -------------------------------------------------------
   
+    // useEffect(() => {
+    //   let cancelled = false;
+  
+    //   const requestPermissions = async () => {
+    //     try {
+    //       if (permission && !permission.granted) {
+    //         await requestPermission();
+    //       }
+  
+    //       const { status } =
+    //         await ImagePicker.requestMediaLibraryPermissionsAsync();
+  
+    //       if (status !== 'granted') {
+    //         console.log('Media library permission denied');
+    //       }
+    //     } catch (error) {
+    //       if (!cancelled) {
+    //         console.error('Error requesting media permissions:', error);
+    //       }
+    //     }
+    //   };
+  
+    //   requestPermissions();
+  
+    //   return () => {
+    //     cancelled = true;
+    //   };
+    // }, [permission, requestPermission]);
+
     useEffect(() => {
       let cancelled = false;
-  
+    
       const requestPermissions = async () => {
         try {
+          // Only request camera permission if this screen captures new photos/videos;
+          // the system photo picker does not require broad media library permissions.
           if (permission && !permission.granted) {
             await requestPermission();
           }
-  
-          const { status } =
-            await ImagePicker.requestMediaLibraryPermissionsAsync();
-  
-          if (status !== 'granted') {
-            console.log('Media library permission denied');
-          }
         } catch (error) {
           if (!cancelled) {
-            console.error('Error requesting media permissions:', error);
+            console.error('Error requesting camera permission:', error);
           }
         }
       };
-  
+    
       requestPermissions();
-  
+    
       return () => {
         cancelled = true;
       };
@@ -1452,33 +2099,69 @@ import React, {
       (images, index, category) => {
         pan.setValue({ x: 0, y: 0 });
         overlayOpacity.setValue(1);
-  
+
+        const roomInsp = selectedImages?.[category]?.ai_inspection || {};
+        const allDamaged = Array.isArray(roomInsp.damaged_items)
+          ? roomInsp.damaged_items
+          : [];
+        const allMissing = Array.isArray(roomInsp.missing_items)
+          ? roomInsp.missing_items
+          : [];
+
         const formattedImages = images.map((photo) => {
           const score = invertPercentage(
             photo.cleanliness?.individual_overall || 0
           );
-  
+
           const status = getCleanlinessLabel(score);
-  
+
           const imageUrl =
-            status ===
-            tSafe('very_clean', 'Very Clean')
+            status === tSafe('very_clean', 'Very Clean')
               ? photo.img_url
               : photo.cleanliness?.heatmap_url || photo.img_url;
-  
+
+          const rawUrl = photo.img_url || imageUrl;
+
+          const damageBoxes = allDamaged
+            .filter(
+              (d) =>
+                (d.photo_url === rawUrl || d.photo_url === imageUrl) &&
+                Array.isArray(d.box_2d) &&
+                d.box_2d.length === 4
+            )
+            .map((d) => ({
+              box_2d: d.box_2d,
+              label: d.item,
+              color: '#EF4444',
+              bg: 'rgba(239, 68, 68, 0.18)',
+            }));
+
+          const missingBoxes = allMissing
+            .filter(
+              (m) =>
+                (m.baseline_photo_url === rawUrl ||
+                  m.baseline_photo_url === imageUrl) &&
+                Array.isArray(m.box_2d) &&
+                m.box_2d.length === 4
+            )
+            .map((m) => ({
+              box_2d: m.box_2d,
+              label: `Missing: ${m.item}`,
+              color: '#7C3AED',
+              bg: 'rgba(124, 58, 237, 0.18)',
+            }));
+
           return {
             url: imageUrl,
-  
             cleanliness: photo.cleanliness,
-  
+            boxes: [...damageBoxes, ...missingBoxes],
             props: {
               source: { uri: imageUrl },
             },
-  
             category,
           };
         });
-  
+
         setCurrentImages(formattedImages);
         setCurrentImageIndex(index);
         setImageViewerVisible(true);
@@ -1488,8 +2171,10 @@ import React, {
         overlayOpacity,
         invertPercentage,
         getCleanlinessLabel,
+        selectedImages,
       ]
     );
+
   
     // -------------------------------------------------------
     // Take a picture
@@ -1686,6 +2371,11 @@ import React, {
       setPhotos([]);
       setIsCameraReady(false);
       setCameraVisible(true);
+
+      // Poll once after 5 seconds so the background RQ AI inspection score updates live
+      setTimeout(() => {
+        fetchImages();
+      }, 5000);
     };
   
     const onCloseCamera = () => {
@@ -2102,26 +2792,34 @@ import React, {
     const isRoomComplete = useCallback(
       (room) => {
         const roomData = selectedImages[room.id];
-  
+    
         if (!roomData) return false;
-  
+    
         const isExtraRoom = room.id === 'Extra';
-  
+    
         const roomTasks = roomData.tasks || [];
         const roomPhotos = roomData.photos || [];
-  
+        const aiInspection = roomData.ai_inspection || {};
+    
         const tasksComplete = roomTasks.every(
           (task) => task.value === true
         );
-  
+    
         const photosComplete =
           isExtraRoom ||
           roomPhotos.length >= MINIMUM_ROOM_PHOTOS;
-  
-        return tasksComplete && photosComplete;
+    
+        // Require AI inspection to pass (allow bypass only if AI service itself errored)
+        const aiPassed =
+          isExtraRoom ||
+          aiInspection.passed === true ||
+          aiInspection.status === 'failed';
+    
+        return tasksComplete && photosComplete && aiPassed;
       },
       [selectedImages]
     );
+    
   
     const completedRoomCount = rooms.filter((room) =>
       isRoomComplete(room)
@@ -2323,13 +3021,66 @@ import React, {
               onSwipeDown={() =>
                 setImageViewerVisible(false)
               }
-              renderImage={(props) => (
-                <Image
-                  source={props.source}
-                  style={styles.fullSizeImage}
-                  contentFit="contain"
-                />
-              )}
+              renderImage={(props) => {
+                const slideUrl = props.source?.uri;
+                const matchedSlide =
+                  currentImages.find((img) => img.url === slideUrl) ||
+                  currentImages[currentImageIndex];
+                const boxes = matchedSlide?.boxes || [];
+
+                return (
+                  <View style={{ width: '100%', height: '100%' }}>
+                    <Image
+                      source={props.source}
+                      style={styles.fullSizeImage}
+                      contentFit="contain"
+                    />
+                    {boxes.map((b, bIdx) => (
+                      <View
+                        key={`full-box-${bIdx}`}
+                        pointerEvents="none"
+                        style={{
+                          position: 'absolute',
+                          top: `${b.box_2d[0] / 10}%`,
+                          left: `${b.box_2d[1] / 10}%`,
+                          height: `${(b.box_2d[2] - b.box_2d[0]) / 10}%`,
+                          width: `${(b.box_2d[3] - b.box_2d[1]) / 10}%`,
+                          borderWidth: 2.5,
+                          borderColor: b.color,
+                          backgroundColor: b.bg,
+                          borderRadius: 6,
+                        }}
+                      >
+                        {!!b.label && (
+                          <View
+                            style={{
+                              position: 'absolute',
+                              top: -22,
+                              left: -2,
+                              backgroundColor: b.color,
+                              paddingHorizontal: 8,
+                              paddingVertical: 2,
+                              borderRadius: 4,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                color: '#FFFFFF',
+                                fontSize: 11,
+                                fontWeight: '800',
+                              }}
+                              numberOfLines={1}
+                            >
+                              {b.label}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    ))}
+                  </View>
+                );
+              }}
+
             />
   
             {currentImages[currentImageIndex]?.cleanliness && (
@@ -2972,6 +3723,7 @@ import React, {
                       isRoomComplete={isRoomComplete}
                       markRoomComplete={markRoomComplete}
                       openCamera={openCamera}
+                      onRefreshInspection={fetchImages}
                       colors={colors}
                       styles={styles}
                     />

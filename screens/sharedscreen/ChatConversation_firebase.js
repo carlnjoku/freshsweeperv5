@@ -2731,16 +2731,11 @@ export default function ChatConversation({ navigation, route }) {
     }, [])
   );
 
-  // Request permissions when component mounts
+  
+
+  // Request camera permission when component mounts (no library permission needed for the photo picker)
   useEffect(() => {
     (async () => {
-      // Request camera roll permissions for library
-      const { status: libraryStatus } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (libraryStatus !== 'granted') {
-        Alert.alert('Sorry, we need camera roll permissions to make this work!');
-      }
-
-      // Request camera permissions using the hook
       if (permission && !permission.granted) {
         await requestPermission();
       }

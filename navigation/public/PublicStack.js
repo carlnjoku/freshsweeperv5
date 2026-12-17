@@ -417,16 +417,7 @@ const PublicStack = () => {
         options={({ route }) => ({
           headerShown: true,
           title: route.params?.userId,
-          headerTintColor: COLORS.gray,
           headerBackTitleVisible: false,
-          headerStyle: {
-            backgroundColor: '#fff',
-            elevation: 5,
-            shadowColor: '#000',
-            shadowOpacity: 0.3,
-            shadowOffset: { width: 0, height: 2 },
-            shadowRadius: 3,
-          },
         })}
       />
 

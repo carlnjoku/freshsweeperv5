@@ -17,6 +17,7 @@ import {
   Button,
   Card,
 } from 'react-native-paper';
+import { InteractionManager } from 'react-native';
 
 import { AuthContext } from '../../context/AuthContext';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -104,11 +105,14 @@ export default function CleaningSummary({
   assignedTo,
   handleAccept,
   isEditable = true,
+  stripeEligible = false,
+  onStripeSetup,
 }) {
   const { currency } = useContext(AuthContext);
   const { theme } = useTheme();
 
   const [modalVisible, setModalVisible] = useState(false);
+  const [pendingAction, setPendingAction] = useState('accept');
 
   const [
     acceptModalVisible,
@@ -330,31 +334,88 @@ export default function CleaningSummary({
   };
 
   // ==========================================================
-  // ACCEPT MODAL
-  // ==========================================================
+// ACCEPT / DECLINE CONFIRMATION MODAL
+// ==========================================================
 
-  const openAcceptModal = (group) => {
-    setSelectedGroup(group);
-    setAcceptModalVisible(true);
-  };
+const openAcceptModal = (group) => {
+  setSelectedGroup(group);
+  setPendingAction('accept');
+  setAcceptModalVisible(true);
+};
 
-  const closeAcceptModal = () => {
-    setAcceptModalVisible(false);
-  };
+const openDeclineModal = (group) => {
+  setSelectedGroup(group);
+  setPendingAction('decline');
+  setAcceptModalVisible(true);
+};
+
+const closeAcceptModal = () => {
+  setAcceptModalVisible(false);
+};
+
+// ==========================================================
+// CONFIRM ACCEPT / DECLINE
+// ==========================================================
+
+const handleActionConfirm = () => {
+  if (!selectedGroup || typeof handleAccept !== 'function') {
+    return;
+  }
+
+  if (!stripeEligible) {
+    if (typeof onStripeSetup === 'function') {
+      onStripeSetup();
+    }
+    return;
+  }
+
+  const acceptance = pendingAction === 'accept' ? 1 : 0;
+
+  console.log(
+    pendingAction === 'accept' ? 'Accepted:' : 'Declined:',
+    selectedGroup.name
+  );
+
+  setAcceptModalVisible(false);
+
+  handleAccept(selectedGroup, acceptance);
+};
 
   // ==========================================================
   // CONFIRM ACCEPT
   // ==========================================================
 
+  // const handleAcceptConfirm = (group) => {
+  //   if (!group || typeof handleAccept !== 'function') {
+  //     return;
+  //   }
+
+  //   console.log('Accepted:', group.name);
+
+  //   handleAccept(group, 1);
+
+  //   setAcceptModalVisible(false);
+  // };
+
   const handleAcceptConfirm = (group) => {
+    if (!stripeEligible) {
+      closeAcceptModal();
+  
+      if (typeof onStripeSetup === 'function') {
+        onStripeSetup();
+      }
+  
+      return;
+    }
+  
     if (!group || typeof handleAccept !== 'function') {
       return;
     }
-
+  
     console.log('Accepted:', group.name);
-
+  
     handleAccept(group, 1);
-
+  
     setAcceptModalVisible(false);
   };
 
@@ -363,13 +424,9 @@ export default function CleaningSummary({
   // ==========================================================
 
   const handleDecline = (group) => {
-    if (!group || typeof handleAccept !== 'function') {
-      return;
-    }
-
-    console.log('Declined:', group.name);
-
-    handleAccept(group, 0);
+    if (!group) return;
+  
+    openDeclineModal(group);
   };
 
   // ==========================================================
@@ -1083,8 +1140,10 @@ export default function CleaningSummary({
                   'Tasks have been assigned to different cleaner teams for efficiency'
                 )}
           </AppText>
-        </View>
+        </View> 
       </View>
+
+      
 
       {/* GROUP CARDS */}
 
@@ -1192,6 +1251,14 @@ export default function CleaningSummary({
             {/* ACTIONS */}
 
             <View style={styles.buttonRow}>
+              {/* <GroupActions
+                status={item.status}
+                schedule_status={schedule_status}
+                onAccept={() => openAcceptModal(item)}
+                onDecline={() => handleDecline(item)}
+                onDetails={() => openModal(item)}
+                disabled={!isEditable}
+              /> */}
               <GroupActions
                 status={item.status}
                 schedule_status={schedule_status}
@@ -1280,13 +1347,190 @@ export default function CleaningSummary({
 
             {/* TERMS */}
 
+            {/* STRIPE ELIGIBILITY NOTICE */}
+
+            {/* <View style={styles.rulesContent}>
+              {!stripeEligible ? (
+                <View style={styles.stripeNotice}>
+                  <View style={styles.stripeNoticeIcon}>
+                    <MaterialIcons
+                      name="account-balance"
+                      size={34}
+                      color={theme.status.warning}
+                    />
+                  </View>
+
+                  <AppText style={styles.stripeNoticeTitle}>
+                    {tSafe(
+                      'stripe_setup_required',
+                      'Complete Your Stripe Setup'
+                    )}
+                  </AppText>
+
+                  <AppText style={styles.stripeNoticeDescription}>
+                    {tSafe(
+                      'stripe_setup_required_message',
+                      'Before you can accept or decline cleaning requests, you must complete your Stripe account setup. This allows Fresh Sweeper to verify your payout account and send your earnings securely.'
+                    )}
+                  </AppText>
+
+                  <View style={styles.stripeNoticeInfo}>
+                    <MaterialIcons
+                      name="info-outline"
+                      size={20}
+                      color={theme.status.info}
+                    />
+
+                    <AppText style={styles.stripeNoticeInfoText}>
+                      {tSafe(
+                        'stripe_setup_notification_info',
+                        'You can still receive cleaning notifications and review job details while completing your setup.'
+                      )}
+                    </AppText>
+                  </View>
+
+                  <Button
+                    mode="contained"
+                    
+                    onPress={() => {
+                      setAcceptModalVisible(false);
+                    
+                      InteractionManager.runAfterInteractions(() => {
+                        if (typeof onStripeSetup === 'function') {
+                          onStripeSetup();
+                        }
+                      });
+                    }}
+                    style={styles.stripeSetupButton}
+                    contentStyle={styles.rulesButtonContent}
+                    buttonColor={theme.button.primaryBackground}
+                    textColor={theme.button.primaryText}
+                    icon="arrow-right"
+                  >
+                    {tSafe(
+                      'complete_stripe_setup',
+                      'Complete Stripe Setup'
+                    )}
+                  </Button>
+                </View>
+              ) : (
+                <View style={styles.actionConfirmation}>
+                  <MaterialIcons
+                    name={
+                      pendingAction === 'accept'
+                        ? 'check-circle-outline'
+                        : 'info-outline'
+                    }
+                    size={38}
+                    color={
+                      pendingAction === 'accept'
+                        ? theme.status.success
+                        : theme.status.warning
+                    }
+                  />
+
+                  <AppText style={styles.stripeNoticeTitle}>
+                    {pendingAction === 'accept'
+                      ? tSafe(
+                          'confirm_accept_cleaning',
+                          'Confirm Cleaning Request'
+                        )
+                      : tSafe(
+                          'confirm_decline_cleaning',
+                          'Decline Cleaning Request'
+                        )}
+                  </AppText>
+
+                  <AppText style={styles.stripeNoticeDescription}>
+                    {pendingAction === 'accept'
+                      ? tSafe(
+                          'confirm_accept_cleaning_message',
+                          'Are you sure you want to accept this cleaning request?'
+                        )
+                      : tSafe(
+                          'confirm_decline_cleaning_message',
+                          'Are you sure you want to decline this cleaning request?'
+                        )}
+                  </AppText>
+                </View>
+              )}
+            </View> */}
+
             <View style={styles.rulesContent}>
-              {renderRulesAndPenaltiesContent()}
+              {stripeEligible ? (
+                // Stripe eligible: show the original terms and conditions.
+                renderRulesAndPenaltiesContent()
+              ) : (
+                // Stripe not eligible: show the Stripe setup notice.
+                <View style={styles.stripeNotice}>
+                  <View style={styles.stripeNoticeIcon}>
+                    <MaterialIcons
+                      name="account-balance"
+                      size={34}
+                      color={theme.status.warning}
+                    />
+                  </View>
+
+                  <AppText style={styles.stripeNoticeTitle}>
+                    {tSafe(
+                      'stripe_setup_required',
+                      'Complete Your Stripe Setup'
+                    )}
+                  </AppText>
+
+                  <AppText style={styles.stripeNoticeDescription}>
+                    {tSafe(
+                      'stripe_setup_required_message',
+                      'Before you can accept or decline cleaning requests, you must complete your Stripe account setup. This allows Fresh Sweeper to verify your payout account and send your earnings securely.'
+                    )}
+                  </AppText>
+
+                  <View style={styles.stripeNoticeInfo}>
+                    <MaterialIcons
+                      name="info-outline"
+                      size={20}
+                      color={theme.status.info}
+                    />
+
+                    <AppText style={styles.stripeNoticeInfoText}>
+                      {tSafe(
+                        'stripe_setup_notification_info',
+                        'You can still receive cleaning notifications and review job details while completing your setup.'
+                      )}
+                    </AppText>
+                  </View>
+
+                  <Button
+                    mode="contained"
+                    onPress={() => {
+                      setAcceptModalVisible(false);
+
+                      InteractionManager.runAfterInteractions(() => {
+                        requestAnimationFrame(() => {
+                          if (typeof onStripeSetup === 'function') {
+                            onStripeSetup();
+                          }
+                        });
+                      });
+                    }}
+                    style={styles.stripeSetupButton}
+                    contentStyle={styles.rulesButtonContent}
+                    buttonColor={theme.button.primaryBackground}
+                    textColor={theme.button.primaryText}
+                    icon="arrow-right"
+                  >
+                    {tSafe(
+                      'complete_stripe_setup',
+                      'Complete Stripe Setup'
+                    )}
+                  </Button>
+                </View>
+              )}
             </View>
 
             {/* FOOTER */}
 
-            <View style={styles.rulesModalFooter}>
+            {/* <View style={styles.rulesModalFooter}>
               <Button
                 mode="outlined"
                 onPress={closeAcceptModal}
@@ -1319,6 +1563,45 @@ export default function CleaningSummary({
                   'I Agree & Accept'
                 )}
               </Button>
+            </View> */}
+
+            {/* FOOTER */}
+
+            <View style={styles.rulesModalFooter}>
+              <Button
+                mode="outlined"
+                onPress={closeAcceptModal}
+                style={styles.rulesButton}
+                contentStyle={styles.rulesButtonContent}
+                textColor={theme.text.secondary}
+              >
+                {tSafe('cancel', 'Cancel')}
+              </Button>
+
+              {stripeEligible && (
+                <Button
+                  mode="contained"
+                  onPress={handleActionConfirm}
+                  disabled={!selectedGroup || !isEditable}
+                  style={styles.rulesButton}
+                  contentStyle={styles.rulesButtonContent}
+                  buttonColor={
+                    pendingAction === 'accept'
+                      ? theme.button.primaryBackground
+                      : theme.status.error
+                  }
+                  textColor={theme.button.primaryText}
+                  icon={
+                    pendingAction === 'accept'
+                      ? 'check'
+                      : 'close'
+                  }
+                >
+                  {pendingAction === 'accept'
+                    ? tSafe('i_agree_and_accept', 'I Agree & Accept')
+                    : tSafe('confirm_decline', 'Confirm Decline')}
+                </Button>
+              )}
             </View>
           </View>
         </View>
@@ -2047,4 +2330,76 @@ const createStyles = (theme) =>
     rulesButtonContent: {
       minHeight: 46,
     },
+
+    // ========================================================
+// STRIPE ELIGIBILITY NOTICE
+// ========================================================
+
+stripeNotice: {
+  alignItems: 'center',
+  justifyContent: 'center',
+  paddingVertical: 20,
+  paddingHorizontal: 12,
+},
+
+stripeNoticeIcon: {
+  width: 72,
+  height: 72,
+  borderRadius: 36,
+  backgroundColor: theme.surface.selected,
+  borderWidth: 1,
+  borderColor: theme.border.default,
+  justifyContent: 'center',
+  alignItems: 'center',
+  marginBottom: 18,
+},
+
+stripeNoticeTitle: {
+  fontSize: 19,
+  lineHeight: 26,
+  fontWeight: '800',
+  color: theme.text.primary,
+  textAlign: 'center',
+  marginBottom: 12,
+},
+
+stripeNoticeDescription: {
+  fontSize: 14,
+  lineHeight: 22,
+  color: theme.text.secondary,
+  textAlign: 'center',
+  marginBottom: 20,
+},
+
+stripeNoticeInfo: {
+  flexDirection: 'row',
+  alignItems: 'flex-start',
+  padding: 13,
+  borderRadius: 12,
+  backgroundColor: theme.background.sunken,
+  borderWidth: 1,
+  borderColor: theme.border.default,
+  marginBottom: 22,
+  gap: 9,
+  width: '100%',
+},
+
+stripeNoticeInfoText: {
+  flex: 1,
+  fontSize: 12,
+  lineHeight: 19,
+  color: theme.text.secondary,
+},
+
+stripeSetupButton: {
+  width: '100%',
+  borderRadius: 12,
+},
+
+actionConfirmation: {
+  alignItems: 'center',
+  justifyContent: 'center',
+  paddingVertical: 28,
+  paddingHorizontal: 12,
+},
   });

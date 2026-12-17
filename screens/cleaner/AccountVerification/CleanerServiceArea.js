@@ -86,7 +86,8 @@ import React, {
     }));
   };
   
-  const CleanerServiceArea = () => {
+
+  const CleanerServiceArea = ({ onClose }) => {
   
     const navigation = useNavigation();
   
@@ -973,7 +974,15 @@ import React, {
     // =====================================================
     // MAIN SCREEN
     // =====================================================
-  
+    const handleCloseScreen = () => {
+      cancelPendingGeocoding();
+    
+      if (typeof onClose === 'function') {
+        onClose();
+      } else {
+        navigation.goBack();
+      }
+    };
     return (
   
       <SafeAreaView style={styles.container}>
@@ -983,7 +992,7 @@ import React, {
           showsVerticalScrollIndicator={false}
         >
   
-          <View style={styles.header}>
+          {/* <View style={styles.header}>
   
             <Text style={styles.title}>
               {tSafe(
@@ -999,6 +1008,35 @@ import React, {
               )}
             </Text>
   
+          </View> */}
+          <View style={styles.header}>
+
+            <View style={styles.headerTopRow}>
+              <View style={styles.headerTextContainer}>
+                <Text style={styles.title}>
+                  {tSafe(
+                    'my_service_areas_title',
+                    'My Service Areas'
+                  )}
+                </Text>
+
+                <Text style={styles.subtitle}>
+                  {tSafe(
+                    'my_service_areas_subtitle',
+                    'Manage the locations where you are available to accept cleaning jobs.'
+                  )}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                style={styles.screenCloseButton}
+                onPress={handleCloseScreen}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.closeButtonText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
           </View>
   
           <View style={styles.sectionHeader}>
@@ -1870,6 +1908,25 @@ import React, {
       color: theme.text.secondary,
       fontWeight: '700',
       fontSize: 13,
+    },
+    headerTopRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+    },
+    
+    headerTextContainer: {
+      flex: 1,
+      paddingRight: 12,
+    },
+    
+    screenCloseButton: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: theme.surface.selected,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
   
   });

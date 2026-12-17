@@ -13,6 +13,8 @@ import {
   KeyboardAvoidingView,
   Platform,
   TouchableOpacity,
+  ScrollView,
+  Alert,
 } from 'react-native';
 import PropertyDetails from './CreateBookingContents/PropertyDetails';
 import { AuthContext } from '../../context/AuthContext';
@@ -42,6 +44,7 @@ const NewBooking = ({
   schedule,
   close_modal,
   mode,
+  onEditConflictingSchedule,
 }) => {
   const { currentUser } = useContext(AuthContext);
 
@@ -66,6 +69,16 @@ const NewBooking = ({
     updated_task_checklist,
     setUpdatedTaskChecklist,
   ] = useState([]);
+
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+const stepTitles = [
+  'Property',
+  'Schedule',
+  'Cleaning',
+  'Review',
+];
 
   // Validation states
   const [stepValidations, setStepValidations] =
@@ -494,50 +507,275 @@ const NewBooking = ({
    * Cleaner recommendations, cleaner requests, selection, payment,
    * and final assignment happen in the host-selection flow.
    */
+  // const handleSubmit = useCallback(
+  //   async () => {
+  //     const formattedData = {
+  //       ...formData,
+  //       cleaning_date:
+  //         formatDateToYYYYMMDD(
+  //           formData.cleaning_date
+  //         ),
+  //     };
+
+  //     const updatedChecklist =
+  //       addExtraCleaningTasks(
+  //         checklist,
+  //         formattedData.extra
+  //       );
+
+  //     const data = {
+  //       hostInfo: currentUser,
+  //       schedule: formattedData,
+  //       checklist: updatedChecklist,
+  //       before_photos: before_photos,
+  //     };
+
+  //     try {
+  //       const response =
+  //         await userService.createSchedule(
+  //           data
+  //         );
+
+  //       if (response.status !== 200) {
+  //         throw new Error(
+  //           'Failed to create schedule'
+  //         );
+  //       }
+
+  //       const scheduleId =
+  //         response.data?.schedule_id;
+
+  //       if (!scheduleId) {
+  //         throw new Error(
+  //           'Schedule was created but no schedule_id was returned'
+  //         );
+  //       }
+
+  //       Toast.show({
+  //         type: 'success',
+  //         text1: tSafe(
+  //           'schedule_created',
+  //           'Schedule created! Let’s build your cleaning team.'
+  //         ),
+  //       });
+
+  //       // Close/reset the schedule creation modal before navigating.
+  //       handleCreateSchedule(false);
+
+  //       // Give the modal/context a moment to close before
+  //       // navigating to the host cleaner recommendation flow.
+  //       setTimeout(() => {
+  //         navigation.navigate(
+  //           ROUTES.host_recommended_cleaners,
+  //           { scheduleId }
+  //         );
+  //       }, 300);
+  //     } catch (err) {
+  //       console.log(
+  //         'Schedule creation error:',
+  //         err
+  //       );
+
+  //       Toast.show({
+  //         type: 'error',
+  //         text1: tSafe(
+  //           'error_title',
+  //           'Something went wrong'
+  //         ),
+  //         text2: tSafe(
+  //           'try_again',
+  //           'Please try again'
+  //         ),
+  //       });
+  //     }
+  //   },
+  //   [
+  //     formData,
+  //     checklist,
+  //     currentUser,
+  //     handleCreateSchedule,
+  //     navigation,
+  //   ]
+  // );
+
+  // const handleSubmit = useCallback(
+  //   async (allowOverlap = false) => {
+  //     const formattedData = {
+  //       ...formData,
+  //       cleaning_date: formatDateToYYYYMMDD(
+  //         formData.cleaning_date
+  //       ),
+  //     };
+  
+  //     const updatedChecklist = addExtraCleaningTasks(
+  //       checklist,
+  //       formattedData.extra
+  //     );
+  
+  //     const data = {
+  //       hostInfo: currentUser,
+  //       schedule: formattedData,
+  //       checklist: updatedChecklist,
+  //       before_photos: before_photos,
+  //       allow_overlap: allowOverlap,
+  //     };
+  
+  //     try {
+  //       const response = await userService.createSchedule(data);
+  //       console.log(
+  //         'CREATE SCHEDULE RESPONSE:',
+  //         JSON.stringify(response.data, null, 2)
+  //       );
+  //       alert("JOJO")
+  //       console.log(
+  //         'CREATE SCHEDULE HTTP STATUS:',
+  //         response.status
+  //       );
+
+
+  //       if (response.status !== 200) {
+  //         throw new Error('Failed to create schedule');
+  //       }
+  
+  //       const scheduleId = response.data?.schedule_id;
+        
+  //       if (!scheduleId) {
+  //         throw new Error('Schedule was created but no schedule_id was returned');
+  //       }
+        
+  
+  //       Toast.show({
+  //         type: 'success',
+  //         text1: tSafe(
+  //           'schedule_created',
+  //           'Schedule created! Let’s build your cleaning team.'
+  //         ),
+  //       });
+  
+  //       handleCreateSchedule(false);
+  
+  //       setTimeout(() => {
+  //         navigation.navigate(
+  //           ROUTES.host_recommended_cleaners,
+  //           { scheduleId }
+  //         );
+  //       }, 300);
+  
+  //     } catch (err) {
+  //       const responseData = err?.response?.data;
+  //       const detail = responseData?.detail;
+        
+  //       // if (
+  //       //   err?.response?.status === 409 &&
+  //       //   err?.response?.data?.detail?.code === 'SCHEDULE_TIME_OVERLAP'
+  //       // )
+  //       if (
+  //         err?.response?.status === 409 &&
+  //         detail?.code === 'SCHEDULE_TIME_OVERLAP'
+  //       ) {
+          
+  //         const conflicts = detail.conflicts || [];
+  //         const existingSchedule = conflicts[0];
+  
+  //         Alert.alert(
+  //           'Schedule Overlap',
+  //           'There is already a cleaning schedule for this property that overlaps with the selected time.',
+  //           [
+  //             {
+  //               text: 'Change Existing Schedule',
+  //               onPress: () => {
+  //                 if (existingSchedule) {
+  //                   handleCreateSchedule(false);
+  
+  //                   setTimeout(() => {
+  //                     onEditConflictingSchedule?.({
+  //                       _id: existingSchedule.schedule_id,
+  //                       schedule: existingSchedule.schedule,
+  //                       status: existingSchedule.status,
+  //                       overall_checklist: existingSchedule.overall_checklist,
+  //                     });
+  //                   }, 300);
+  //                 }
+  //               },
+  //             },
+  //             {
+  //               text: 'Create Another Schedule',
+  //               onPress: () => {
+  //                 handleSubmit(true);
+  //               },
+  //             },
+  //             {
+  //               text: 'Cancel',
+  //               style: 'cancel',
+  //             },
+  //           ],
+  //           { cancelable: true }
+  //         );
+  
+  //         return;
+  //       }
+  
+  //       console.log('Schedule creation error:', err);
+  
+  //       Toast.show({
+  //         type: 'error',
+  //         text1: tSafe('error_title', 'Something went wrong'),
+  //         text2: tSafe('try_again', 'Please try again'),
+  //       });
+  //     }
+  //   },
+  //   [
+  //     formData,
+  //     checklist,
+  //     currentUser,
+  //     handleCreateSchedule,
+  //     navigation,
+  //     onEditConflictingSchedule,
+  //   ]
+  // );
+
+
   const handleSubmit = useCallback(
-    async () => {
+    async (allowOverlap = false) => {
+      if (isSubmitting) return;
+  
+      setIsSubmitting(true);
+  
       const formattedData = {
         ...formData,
-        cleaning_date:
-          formatDateToYYYYMMDD(
-            formData.cleaning_date
-          ),
+        cleaning_date: formatDateToYYYYMMDD(
+          formData.cleaning_date
+        ),
       };
-
-      const updatedChecklist =
-        addExtraCleaningTasks(
-          checklist,
-          formattedData.extra
-        );
-
+  
+      const updatedChecklist = addExtraCleaningTasks(
+        checklist,
+        formattedData.extra
+      );
+  
       const data = {
         hostInfo: currentUser,
         schedule: formattedData,
         checklist: updatedChecklist,
-        before_photos: before_photos,
+        before_photos,
+        allow_overlap: allowOverlap,
       };
-
+  
       try {
-        const response =
-          await userService.createSchedule(
-            data
-          );
-
+        const response = await userService.createSchedule(data);
+  
         if (response.status !== 200) {
-          throw new Error(
-            'Failed to create schedule'
-          );
+          throw new Error('Failed to create schedule');
         }
-
-        const scheduleId =
-          response.data?.schedule_id;
-
+  
+        const scheduleId = response.data?.schedule_id;
+  
         if (!scheduleId) {
           throw new Error(
             'Schedule was created but no schedule_id was returned'
           );
         }
-
+  
         Toast.show({
           type: 'success',
           text1: tSafe(
@@ -545,298 +783,574 @@ const NewBooking = ({
             'Schedule created! Let’s build your cleaning team.'
           ),
         });
-
-        // Close/reset the schedule creation modal before navigating.
+  
         handleCreateSchedule(false);
-
-        // Give the modal/context a moment to close before
-        // navigating to the host cleaner recommendation flow.
+  
         setTimeout(() => {
           navigation.navigate(
             ROUTES.host_recommended_cleaners,
             { scheduleId }
           );
         }, 300);
+  
       } catch (err) {
-        console.log(
-          'Schedule creation error:',
-          err
-        );
-
+        const detail = err?.response?.data?.detail;
+  
+        if (
+          err?.response?.status === 409 &&
+          detail?.code === 'SCHEDULE_TIME_OVERLAP'
+        ) {
+          const conflicts = detail.conflicts || [];
+          const existingSchedule = conflicts[0];
+  
+          Alert.alert(
+            'Schedule Overlap',
+            'There is already a cleaning schedule for this property that overlaps with the selected time.',
+            [
+              {
+                text: 'Change Existing Schedule',
+                onPress: () => {
+                  if (!existingSchedule) return;
+  
+                  handleCreateSchedule(false);
+  
+                  setTimeout(() => {
+                    onEditConflictingSchedule?.({
+                      _id: existingSchedule.schedule_id,
+                      schedule: existingSchedule.schedule,
+                      status: existingSchedule.status,
+                      overall_checklist:
+                        existingSchedule.overall_checklist,
+                    });
+                  }, 300);
+                },
+              },
+              {
+                text: 'Create Another Schedule',
+                onPress: () => handleSubmit(true),
+              },
+              {
+                text: 'Cancel',
+                style: 'cancel',
+              },
+            ],
+            { cancelable: true }
+          );
+  
+          return;
+        }
+  
+        console.log('Schedule creation error:', err);
+  
         Toast.show({
           type: 'error',
-          text1: tSafe(
-            'error_title',
-            'Something went wrong'
-          ),
-          text2: tSafe(
-            'try_again',
-            'Please try again'
-          ),
+          text1: tSafe('error_title', 'Something went wrong'),
+          text2: tSafe('try_again', 'Please try again'),
         });
+  
+      } finally {
+        setIsSubmitting(false);
       }
     },
     [
+      isSubmitting,
       formData,
       checklist,
       currentUser,
       handleCreateSchedule,
       navigation,
+      onEditConflictingSchedule,
     ]
   );
+
+  // return (
+  //   <KeyboardAvoidingView
+  //     style={styles.keyboardContainer}
+  //     behavior={
+  //       Platform.OS === 'ios'
+  //         ? 'padding'
+  //         : undefined
+  //     }
+  //   >
+  //     <View style={styles.container}>
+  //       <StatusBar
+  //         barStyle={
+  //           isDark
+  //             ? 'light-content'
+  //             : 'dark-content'
+  //         }
+  //         backgroundColor={
+  //           theme.background.default
+  //         }
+  //       />
+
+  //       <HeaderWithStatusBarAndClose
+  //         title={tSafe(
+  //           'create_schedule',
+  //           'Create Schedule'
+  //         )}
+  //         onClose={handleClose}
+  //       />
+
+  //       {/* <StepsIndicator step={step} /> */}
+
+  //       {!getCurrentStepValidation() &&
+  //         step < 4 && (
+  //           <View
+  //             style={
+  //               styles.validationBanner
+  //             }
+  //           >
+  //             <AntDesign
+  //               name="exclamationcircle"
+  //               size={16}
+  //               color={
+  //                 theme.text.inverse
+  //               }
+  //             />
+
+  //             <Text
+  //               style={
+  //                 styles.validationText
+  //               }
+  //             >
+  //               {step === 1
+  //                 ? tSafe(
+  //                     'validation_step1',
+  //                     'Please select a property and ensure it has a checklist'
+  //                   )
+  //                 : tSafe(
+  //                     'validation_general',
+  //                     'Please fill in all required fields to continue'
+  //                   )}
+  //             </Text>
+  //           </View>
+  //         )}
+
+  //       <View style={styles.content}>
+  //         <View style={styles.form}>
+  //           {step === 1 && (
+  //             <Animatable.View
+  //               animation="slideInRight"
+  //               duration={550}
+  //             >
+  //               <PropertyDetails
+  //                 selectedProperty={
+  //                   handleSelectedProperty
+  //                 }
+  //                 formData={formData}
+  //                 setFormData={
+  //                   setFormData
+  //                 }
+  //                 validateForm={
+  //                   validateForm
+  //                 }
+  //                 onPropertyChange={
+  //                   handlePropertyChange
+  //                 }
+  //                 navigation={
+  //                   navigation
+  //                 }
+  //                 onChecklistCreated={
+  //                   handleChecklistCreatedCallback
+  //                 }
+  //               />
+  //             </Animatable.View>
+  //           )}
+
+  //           {step === 2 && (
+  //             <Animatable.View
+  //               animation="slideInRight"
+  //               duration={600}
+  //             >
+  //               <Duration
+  //                 getCleanTime={
+  //                   handleOnCleaningTime
+  //                 }
+  //                 getCleanDate={
+  //                   handleOnCleaningDate
+  //                 }
+  //                 formData={formData}
+  //                 setFormData={
+  //                   setFormData
+  //                 }
+  //                 validateForm={
+  //                   validateForm
+  //                 }
+  //               />
+  //             </Animatable.View>
+  //           )}
+
+  //           {step === 3 && (
+  //             <Animatable.View
+  //               animation="slideInRight"
+  //               duration={600}
+  //             >
+  //               <CleaningTask
+  //                 onExtraSelect={
+  //                   handleCleanignExtraSelection
+  //                 }
+  //                 extraTasks={
+  //                   handleExtraTaskTime
+  //                 }
+  //                 totalTaskTime={
+  //                   handleTotalTaskTime
+  //                 }
+  //                 roomBathChange={
+  //                   handleBedroomBathroom
+  //                 }
+  //                 formData={formData}
+  //                 setFormData={
+  //                   setFormData
+  //                 }
+  //                 extras={extras}
+  //                 validateForm={
+  //                   validateForm
+  //                 }
+  //               />
+  //             </Animatable.View>
+  //           )}
+
+  //           {step === 4 && (
+  //             <Animatable.View
+  //               animation="slideInRight"
+  //               duration={600}
+  //             >
+  //               <Review
+  //                 onExtraSelect={
+  //                   handleCleanignExtraSelection
+  //                 }
+  //                 formData={formData}
+  //                 setFormData={
+  //                   setFormData
+  //                 }
+  //                 extras={extras}
+  //                 validateForm={
+  //                   validateForm
+  //                 }
+  //                 step={handleEditStep}
+  //               />
+  //             </Animatable.View>
+  //           )}
+  //         </View>
+  //       </View>
+
+  //       <View
+  //         style={styles.footerSticky}
+  //       >
+  //         <View style={styles.buttonRow}>
+  //           {step > 1 && (
+  //             <TouchableOpacity
+  //               style={
+  //                 styles.previousButton
+  //               }
+  //               onPress={handlePrevStep}
+  //             >
+  //               <View
+  //                 style={
+  //                   styles.previousIcon
+  //                 }
+  //               >
+  //                 <AntDesign
+  //                   name="caretleft"
+  //                   size={20}
+  //                   color={
+  //                     theme.text.secondary
+  //                   }
+  //                 />
+
+  //                 <Text
+  //                   style={
+  //                     styles.previousButtonText
+  //                   }
+  //                 >
+  //                   {tSafe(
+  //                     'previous',
+  //                     ' Previous'
+  //                   )}
+  //                 </Text>
+  //               </View>
+  //             </TouchableOpacity>
+  //           )}
+
+  //           <View style={styles.spacer} />
+
+  //           {step < 4 ? (
+  //             <TouchableOpacity
+  //               style={[
+  //                 styles.nextButton,
+  //                 getCurrentStepValidation()
+  //                   ? styles.validButton
+  //                   : styles.invalidButton,
+  //               ]}
+  //               onPress={
+  //                 handleNextStep
+  //               }
+  //               disabled={
+  //                 !getCurrentStepValidation()
+  //               }
+  //             >
+  //               <Text
+  //                 style={styles.buttonText}
+  //               >
+  //                 {tSafe(
+  //                   'next',
+  //                   'Next'
+  //                 )}
+  //               </Text>
+  //             </TouchableOpacity>
+  //           ) : (
+              
+  //             <TouchableOpacity
+  //               style={styles.button}
+  //               onPress={() => handleSubmit(false)}
+  //             >
+  //               <Text style={styles.buttonText}>
+  //                 {tSafe('save_publish', 'Save & Publish')}
+  //               </Text>
+  //             </TouchableOpacity>
+  //           )}
+  //         </View>
+  //       </View>
+  //     </View>
+  //   </KeyboardAvoidingView>
+  // );
 
   return (
     <KeyboardAvoidingView
       style={styles.keyboardContainer}
-      behavior={
-        Platform.OS === 'ios'
-          ? 'padding'
-          : undefined
-      }
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
     >
       <View style={styles.container}>
         <StatusBar
-          barStyle={
-            isDark
-              ? 'light-content'
-              : 'dark-content'
-          }
-          backgroundColor={
-            theme.background.default
-          }
+          barStyle={isDark ? 'light-content' : 'dark-content'}
+          backgroundColor={theme.background.default}
         />
-
+  
+        {/* Header */}
         <HeaderWithStatusBarAndClose
-          title={tSafe(
-            'create_schedule',
-            'Create Schedule'
-          )}
+          title={tSafe('create_schedule', 'Create Schedule')}
           onClose={handleClose}
         />
-
-        <StepsIndicator step={step} />
-
-        {!getCurrentStepValidation() &&
-          step < 4 && (
-            <View
-              style={
-                styles.validationBanner
-              }
-            >
-              <AntDesign
-                name="exclamationcircle"
-                size={16}
-                color={
-                  theme.text.inverse
-                }
-              />
-
-              <Text
-                style={
-                  styles.validationText
-                }
-              >
-                {step === 1
-                  ? tSafe(
-                      'validation_step1',
-                      'Please select a property and ensure it has a checklist'
-                    )
-                  : tSafe(
-                      'validation_general',
-                      'Please fill in all required fields to continue'
-                    )}
+  
+        {/* Progress */}
+        <View style={styles.progressSection}>
+          <View style={styles.progressHeader}>
+            <View>
+              <Text style={styles.stepEyebrow}>
+                STEP {step} OF 4
+              </Text>
+  
+              <Text style={styles.stepTitle}>
+                {stepTitles[step - 1]}
               </Text>
             </View>
-          )}
-
-        <View style={styles.content}>
+  
+            <Text style={styles.progressPercentage}>
+              {Math.round((step / 4) * 100)}%
+            </Text>
+          </View>
+  
+          <View style={styles.progressTrack}>
+            <View
+              style={[
+                styles.progressFill,
+                { width: `${(step / 4) * 100}%` },
+              ]}
+            />
+          </View>
+  
+          <View style={styles.stepLabels}>
+            {stepTitles.map((title, index) => (
+              <Text
+                key={title}
+                style={[
+                  styles.stepLabel,
+                  index + 1 <= step && styles.activeStepLabel,
+                ]}
+              >
+                {title}
+              </Text>
+            ))}
+          </View>
+        </View>
+  
+        {/* Validation message */}
+        {!getCurrentStepValidation() && step < 4 && (
+          <View style={styles.validationBanner}>
+            <AntDesign
+              name="infocirlce"
+              size={16}
+              color={theme.status.error}
+            />
+  
+            <Text style={styles.validationText}>
+              {step === 1
+                ? tSafe(
+                    'validation_step1',
+                    'Please select a property and ensure it has a checklist.'
+                  )
+                : tSafe(
+                    'validation_general',
+                    'Please complete all required fields to continue.'
+                  )}
+            </Text>
+          </View>
+        )}
+  
+        {/* Scrollable form */}
+        <ScrollView
+          style={styles.content}
+          contentContainerStyle={styles.formScrollContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={
+            Platform.OS === 'ios' ? 'interactive' : 'on-drag'
+          }
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.form}>
             {step === 1 && (
               <Animatable.View
                 animation="slideInRight"
-                duration={550}
+                duration={350}
               >
                 <PropertyDetails
-                  selectedProperty={
-                    handleSelectedProperty
-                  }
+                  selectedProperty={handleSelectedProperty}
                   formData={formData}
-                  setFormData={
-                    setFormData
-                  }
-                  validateForm={
-                    validateForm
-                  }
-                  onPropertyChange={
-                    handlePropertyChange
-                  }
-                  navigation={
-                    navigation
-                  }
-                  onChecklistCreated={
-                    handleChecklistCreatedCallback
-                  }
+                  setFormData={setFormData}
+                  validateForm={validateForm}
+                  onPropertyChange={handlePropertyChange}
+                  navigation={navigation}
+                  onChecklistCreated={handleChecklistCreatedCallback}
                 />
               </Animatable.View>
             )}
-
+  
             {step === 2 && (
               <Animatable.View
                 animation="slideInRight"
-                duration={600}
+                duration={350}
               >
                 <Duration
-                  getCleanTime={
-                    handleOnCleaningTime
-                  }
-                  getCleanDate={
-                    handleOnCleaningDate
-                  }
+                  getCleanTime={handleOnCleaningTime}
+                  getCleanDate={handleOnCleaningDate}
                   formData={formData}
-                  setFormData={
-                    setFormData
-                  }
-                  validateForm={
-                    validateForm
-                  }
+                  setFormData={setFormData}
+                  validateForm={validateForm}
                 />
               </Animatable.View>
             )}
-
+  
             {step === 3 && (
               <Animatable.View
                 animation="slideInRight"
-                duration={600}
+                duration={350}
               >
                 <CleaningTask
-                  onExtraSelect={
-                    handleCleanignExtraSelection
-                  }
-                  extraTasks={
-                    handleExtraTaskTime
-                  }
-                  totalTaskTime={
-                    handleTotalTaskTime
-                  }
-                  roomBathChange={
-                    handleBedroomBathroom
-                  }
+                  onExtraSelect={handleCleanignExtraSelection}
+                  extraTasks={handleExtraTaskTime}
+                  totalTaskTime={handleTotalTaskTime}
+                  roomBathChange={handleBedroomBathroom}
                   formData={formData}
-                  setFormData={
-                    setFormData
-                  }
+                  setFormData={setFormData}
                   extras={extras}
-                  validateForm={
-                    validateForm
-                  }
+                  validateForm={validateForm}
                 />
               </Animatable.View>
             )}
-
+  
             {step === 4 && (
               <Animatable.View
                 animation="slideInRight"
-                duration={600}
+                duration={350}
               >
                 <Review
-                  onExtraSelect={
-                    handleCleanignExtraSelection
-                  }
+                  onExtraSelect={handleCleanignExtraSelection}
                   formData={formData}
-                  setFormData={
-                    setFormData
-                  }
+                  setFormData={setFormData}
                   extras={extras}
-                  validateForm={
-                    validateForm
-                  }
+                  validateForm={validateForm}
                   step={handleEditStep}
                 />
               </Animatable.View>
             )}
           </View>
-        </View>
-
-        <View
-          style={styles.footerSticky}
-        >
-          <View style={styles.buttonRow}>
-            {step > 1 && (
-              <TouchableOpacity
-                style={
-                  styles.previousButton
-                }
-                onPress={handlePrevStep}
-              >
-                <View
-                  style={
-                    styles.previousIcon
-                  }
-                >
-                  <AntDesign
-                    name="caretleft"
-                    size={20}
-                    color={
-                      theme.text.secondary
-                    }
-                  />
-
-                  <Text
-                    style={
-                      styles.previousButtonText
-                    }
-                  >
-                    {tSafe(
-                      'previous',
-                      ' Previous'
-                    )}
+        </ScrollView>
+  
+        {/* Persistent navigation footer */}
+        <View style={styles.footerSticky}>
+          {step > 1 && (
+            <TouchableOpacity
+              style={styles.previousButton}
+              onPress={handlePrevStep}
+              disabled={isSubmitting}
+              activeOpacity={0.7}
+            >
+              <AntDesign
+                name="arrowleft"
+                size={18}
+                color={theme.text.primary}
+              />
+  
+              <Text style={styles.previousButtonText}>
+                {tSafe('previous', 'Previous')}
+              </Text>
+            </TouchableOpacity>
+          )}
+  
+          <View style={styles.footerSpacer} />
+  
+          {step < 4 ? (
+            <TouchableOpacity
+              style={[
+                styles.actionButton,
+                !getCurrentStepValidation() &&
+                  styles.disabledButton,
+              ]}
+              onPress={handleNextStep}
+              disabled={!getCurrentStepValidation()}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.buttonText}>
+                {tSafe('next', 'Continue')}
+              </Text>
+  
+              <AntDesign
+                name="arrowright"
+                size={18}
+                color={theme.button.primaryText}
+              />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={[
+                styles.actionButton,
+                isSubmitting && styles.disabledButton,
+              ]}
+              onPress={() => handleSubmit(false)}
+              disabled={isSubmitting}
+              activeOpacity={0.85}
+            >
+              {isSubmitting ? (
+                <Text style={styles.buttonText}>
+                  {tSafe('publishing', 'Publishing...')}
+                </Text>
+              ) : (
+                <>
+                  <Text style={styles.buttonText}>
+                    {tSafe('save_publish', 'Save & Publish')}
                   </Text>
-                </View>
-              </TouchableOpacity>
-            )}
-
-            <View style={styles.spacer} />
-
-            {step < 4 ? (
-              <TouchableOpacity
-                style={[
-                  styles.nextButton,
-                  getCurrentStepValidation()
-                    ? styles.validButton
-                    : styles.invalidButton,
-                ]}
-                onPress={
-                  handleNextStep
-                }
-                disabled={
-                  !getCurrentStepValidation()
-                }
-              >
-                <Text
-                  style={styles.buttonText}
-                >
-                  {tSafe(
-                    'next',
-                    'Next'
-                  )}
-                </Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity
-                style={styles.button}
-                onPress={handleSubmit}
-              >
-                <Text
-                  style={styles.buttonText}
-                >
-                  {tSafe(
-                    'save_publish',
-                    'Save & Publish'
-                  )}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
+  
+                  <AntDesign
+                    name="check"
+                    size={18}
+                    color={theme.button.primaryText}
+                  />
+                </>
+              )}
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -847,116 +1361,284 @@ const createStyles = (theme) =>
   StyleSheet.create({
     keyboardContainer: {
       flex: 1,
+      backgroundColor: theme.background.default,
     },
 
     container: {
       flex: 1,
-      backgroundColor:
-        theme.background.default,
+      backgroundColor: theme.background.default,
+    },
+
+    progressSection: {
+      paddingHorizontal: 22,
+      paddingTop: 18,
+      paddingBottom: 16,
+      backgroundColor: theme.background.default,
+    },
+
+    progressHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 14,
+    },
+
+    stepEyebrow: {
+      fontSize: 11,
+      fontWeight: '700',
+      letterSpacing: 1.2,
+      color: theme.text.secondary,
+      marginBottom: 4,
+    },
+
+    stepTitle: {
+      fontSize: 22,
+      fontWeight: '700',
+      color: theme.text.primary,
+    },
+
+    progressPercentage: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.text.secondary,
+    },
+
+    progressTrack: {
+      height: 6,
+      borderRadius: 10,
+      backgroundColor: theme.divider,
+      overflow: 'hidden',
+    },
+
+    progressFill: {
+      height: '100%',
+      borderRadius: 10,
+      backgroundColor: theme.button.primaryBackground,
+    },
+
+    stepLabels: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginTop: 10,
+    },
+
+    stepLabel: {
+      fontSize: 11,
+      color: theme.text.secondary,
+      fontWeight: '500',
+    },
+
+    activeStepLabel: {
+      color: theme.text.primary,
+      fontWeight: '700',
+    },
+
+    validationBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.surface.elevated,
+      borderWidth: 1,
+      borderColor: theme.status.error,
+      borderRadius: 10,
+      padding: 12,
+      marginHorizontal: 20,
+      marginBottom: 8,
+    },
+
+    validationText: {
+      color: theme.text.primary,
+      fontSize: 13,
+      marginLeft: 9,
+      flex: 1,
+      lineHeight: 19,
     },
 
     content: {
       flex: 1,
     },
 
+    formScrollContent: {
+      flexGrow: 1,
+      paddingBottom: 24,
+    },
+
     form: {
-      flex: 1,
-      padding: 20,
-    },
-
-    validationBanner: {
-      backgroundColor:
-        theme.status.error,
-      padding: 10,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginHorizontal: 20,
-      marginTop: 10,
-      borderRadius: 8,
-    },
-
-    validationText: {
-      color: theme.text.inverse,
-      marginLeft: 8,
-      fontSize: 14,
-      fontWeight: '500',
-      flexShrink: 1,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 20,
     },
 
     footerSticky: {
-      borderTopWidth: 1,
-      borderTopColor: theme.divider,
-      paddingVertical: 15,
-      paddingHorizontal: 20,
-      backgroundColor:
-        theme.surface.elevated,
-    },
-
-    buttonRow: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
+      paddingHorizontal: 20,
+      paddingTop: 14,
+      paddingBottom: Platform.OS === 'ios' ? 24 : 14,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.divider,
+      backgroundColor: theme.surface.elevated,
     },
 
-    button: {
-      backgroundColor:
-        theme.button.primaryBackground,
-      paddingVertical: 12,
-      paddingHorizontal: 25,
-      borderRadius: 50,
-      minWidth: 120,
-      alignItems: 'center',
+    footerSpacer: {
+      flex: 1,
     },
 
     previousButton: {
-      backgroundColor:
-        'transparent',
-      paddingVertical: 12,
-      paddingHorizontal: 20,
-      borderRadius: 5,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 13,
+      paddingHorizontal: 14,
+      borderRadius: 30,
+      backgroundColor: theme.background.default,
+      borderWidth: 1,
+      borderColor: theme.divider,
+    },
+
+    previousButtonText: {
+      color: theme.text.primary,
+      fontSize: 14,
+      fontWeight: '600',
+      marginLeft: 8,
+    },
+
+    actionButton: {
+      minWidth: 145,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 14,
+      paddingHorizontal: 22,
+      borderRadius: 30,
+      backgroundColor: theme.button.primaryBackground,
+      gap: 10,
+    },
+
+    disabledButton: {
+      opacity: 0.45,
     },
 
     buttonText: {
       color: theme.button.primaryText,
-      fontSize: 16,
-      fontWeight: '600',
-    },
-
-    previousButtonText: {
-      color: theme.text.secondary,
-      fontSize: 16,
-      fontWeight: 'bold',
-    },
-
-    previousIcon: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-    },
-
-    nextButton: {
-      paddingVertical: 12,
-      paddingHorizontal: 25,
-      borderRadius: 50,
-      minWidth: 120,
-      alignItems: 'center',
-    },
-
-    validButton: {
-      backgroundColor:
-        theme.button.primaryBackground,
-    },
-
-    invalidButton: {
-      backgroundColor:
-        theme.button.disabledBackground,
-    },
-
-    spacer: {
-      flex: 1,
+      fontSize: 15,
+      fontWeight: '700',
     },
   });
+
+// const createStyles = (theme) =>
+//   StyleSheet.create({
+//     keyboardContainer: {
+//       flex: 1,
+//     },
+
+//     container: {
+//       flex: 1,
+//       backgroundColor:
+//         theme.background.default,
+//     },
+
+//     content: {
+//       flex: 1,
+//     },
+
+//     form: {
+//       flex: 1,
+//       padding: 20,
+//     },
+
+//     validationBanner: {
+//       backgroundColor:
+//         theme.status.error,
+//       padding: 10,
+//       flexDirection: 'row',
+//       alignItems: 'center',
+//       justifyContent: 'center',
+//       marginHorizontal: 20,
+//       marginTop: 10,
+//       borderRadius: 8,
+//     },
+
+//     validationText: {
+//       color: theme.text.inverse,
+//       marginLeft: 8,
+//       fontSize: 14,
+//       fontWeight: '500',
+//       flexShrink: 1,
+//     },
+
+//     footerSticky: {
+//       borderTopWidth: 1,
+//       borderTopColor: theme.divider,
+//       paddingVertical: 15,
+//       paddingHorizontal: 20,
+//       backgroundColor:
+//         theme.surface.elevated,
+//     },
+
+//     buttonRow: {
+//       flexDirection: 'row',
+//       justifyContent: 'space-between',
+//       alignItems: 'center',
+//     },
+
+//     button: {
+//       backgroundColor:
+//         theme.button.primaryBackground,
+//       paddingVertical: 12,
+//       paddingHorizontal: 25,
+//       borderRadius: 50,
+//       minWidth: 120,
+//       alignItems: 'center',
+//     },
+
+//     previousButton: {
+//       backgroundColor:
+//         'transparent',
+//       paddingVertical: 12,
+//       paddingHorizontal: 20,
+//       borderRadius: 5,
+//     },
+
+//     buttonText: {
+//       color: theme.button.primaryText,
+//       fontSize: 16,
+//       fontWeight: '600',
+//     },
+
+//     previousButtonText: {
+//       color: theme.text.secondary,
+//       fontSize: 16,
+//       fontWeight: 'bold',
+//     },
+
+//     previousIcon: {
+//       flexDirection: 'row',
+//       justifyContent: 'space-between',
+//       alignItems: 'center',
+//     },
+
+//     nextButton: {
+//       paddingVertical: 12,
+//       paddingHorizontal: 25,
+//       borderRadius: 50,
+//       minWidth: 120,
+//       alignItems: 'center',
+//     },
+
+//     validButton: {
+//       backgroundColor:
+//         theme.button.primaryBackground,
+//     },
+
+//     invalidButton: {
+//       backgroundColor:
+//         theme.button.disabledBackground,
+//     },
+
+//     spacer: {
+//       flex: 1,
+//     },
+//   });
 
 export default NewBooking;
 

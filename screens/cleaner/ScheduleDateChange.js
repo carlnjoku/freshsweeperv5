@@ -1383,7 +1383,7 @@ const ScheduleDateChange = () => {
               ]}
             >
               <MaterialCommunityIcons
-                name="calendar-edit-outline"
+                name="calendar-edit"
                 size={21}
                 color={theme.brand.primary}
               />

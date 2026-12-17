@@ -2,7 +2,6 @@
   "expo": {
     "name": "Freshsweeper",
     "slug": "freshsweeperv5",
-    "displayName": "Freshsweeper",
     "owner": "freshsweeper",
     "scheme": "com.nexalura.freshsweeper",
     "version": "1.0.0",
@@ -15,7 +14,6 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow $(PRODUCT_NAME) to access your photos.",
           "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera."
         }
       ],
@@ -57,9 +55,9 @@
           "android": {
             "enableProguardInReleaseBuilds": false,
             "enableShrinkResourcesInReleaseBuilds": false,
-            "compileSdkVersion": 36,     
-            "targetSdkVersion": 36,   
-            "kotlinVersion": "1.9.25", 
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
+            "kotlinVersion": "1.9.25",
             "extraDependencies": [
               "com.stripe:stripe-android-push-provisioning:20.35.0"
             ],
@@ -75,9 +73,9 @@
         {
           "enableGooglePay": true
         }
-      ]
+      ],
+      "expo-video"
     ],
-   
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -99,7 +97,8 @@
       },
       "config": {
         "googleMapsApiKey": "AIzaSyAVFRFrTl9UKj_NZhvQAdQblwxEUsGRcu0"
-      }
+      },
+      "appleTeamId": "7VPSG5TG32"
     },
     "android": {
       "googleServicesFile": "./google-services.json",
@@ -112,14 +111,14 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#00BFFF"
       },
-      "package": "com.nexalura.freshsweeperv5",
+      "package": "com.flavoursoft.freshsweeperv5",
       "permissions": [
-        "android.permission.CAMERA",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.POST_NOTIFICATIONS",
-        "android.permission.VIBRATE"
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO"
       ],
       "versionCode": 8
     },
@@ -137,5 +136,3 @@
     }
   }
 }
-
-

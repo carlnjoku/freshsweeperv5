@@ -1115,6 +1115,7 @@ import React, {
   useRef,
   useState,
   useEffect,
+  useMemo
 } from 'react';
 
 import {
@@ -1152,9 +1153,37 @@ const CleaningRequestItem = ({
     theme,
   } = useTheme();
 
-  const styles =
-    createStyles(theme);
+   const styles = useMemo(() => createStyles(theme), [theme]);
 
+
+   useEffect(() => {
+    if (__DEV__) {
+      const key = item?.requestId || item?._id || 'no-id';
+      console.log('[CRI MOUNTED]', key);
+    }
+    return () => {
+      if (__DEV__) {
+        const key = item?.requestId || item?._id || 'no-id';
+        console.log('[CRI UNMOUNTED]', key);
+      }
+    };
+  }, []);
+
+    const isMountedRef = useRef(true);
+
+    useEffect(() => {
+      return () => {
+        isMountedRef.current = false;
+      };
+    }, []);
+
+    
+    const currencySymbol =
+      currency && currency !== "null"
+        ? currency
+        : "$";
+
+    
 
   /*
    * ---------------------------------------------------------
@@ -1191,21 +1220,6 @@ const CleaningRequestItem = ({
    * DEBUG
    * ---------------------------------------------------------
    */
-
-  console.log(
-    'CleaningRequestItem - request:',
-    request
-  );
-
-  console.log(
-    'CleaningRequestItem - scheduleData:',
-    scheduleData
-  );
-
-  console.log(
-    'CleaningRequestItem - schedule:',
-    schedule
-  );
 
 
   /*
@@ -1266,52 +1280,83 @@ const CleaningRequestItem = ({
    * ---------------------------------------------------------
    */
 
+  const scheduleApartmentLat = schedule?.apartment_latitude;
+  const scheduleApartmentLng = schedule?.apartment_longitude;
+
   useEffect(() => {
-    const fetchLocationData =
-      async () => {
-        try {
-          if (
-            schedule?.apartment_latitude &&
-            schedule?.apartment_longitude
-          ) {
-            const coordinate = {
-              latitude:
-                schedule.apartment_latitude,
+    if (!scheduleApartmentLat || !scheduleApartmentLng) {
+      return;
+    }
 
-              longitude:
-                schedule.apartment_longitude,
-            };
+    const fetchLocationData = async () => {
+      try {
+        const result = await getCityState({
+          latitude: scheduleApartmentLat,
+          longitude: scheduleApartmentLng,
+        });
 
-            const result =
-              await getCityState(
-                coordinate
-              );
+        if (!isMountedRef.current) return;
 
-            setLocationData({
-              city:
-                result.city || '',
-
-              state:
-                result.state || '',
-
-              postalCode:
-                result.postalCode ||
-                '',
-
-              country:
-                result.country || '',
-            });
-          }
-        } catch (error) {
-          console.error(
-            'Error fetching location data:',
-            error
-          );
-        }
-      };
+        setLocationData({
+          city: result.city || '',
+          state: result.state || '',
+          postalCode: result.postalCode || '',
+          country: result.country || '',
+        });
+      } catch (error) {
+        console.error('Error fetching location data:', error);
+      }
+    };
 
     fetchLocationData();
-  }, [schedule]);
+  }, [scheduleApartmentLat, scheduleApartmentLng]);
+
+  // useEffect(() => {
+  //   const fetchLocationData =
+  //     async () => {
+  //       try {
+  //         if (
+  //           schedule?.apartment_latitude &&
+  //           schedule?.apartment_longitude
+  //         ) {
+  //           const coordinate = {
+  //             latitude:
+  //               schedule.apartment_latitude,
+
+  //             longitude:
+  //               schedule.apartment_longitude,
+  //           };
+
+  //           const result =
+  //             await getCityState(
+  //               coordinate
+  //             );
+
+  //           setLocationData({
+  //             city:
+  //               result.city || '',
+
+  //             state:
+  //               result.state || '',
+
+  //             postalCode:
+  //               result.postalCode ||
+  //               '',
+
+  //             country:
+  //               result.country || '',
+  //           });
+  //         }
+  //       } catch (error) {
+  //         console.error(
+  //           'Error fetching location data:',
+  //           error
+  //         );
+  //       }
+  //     };
+
+  //   fetchLocationData();
+  // }, [schedule]);
 
 
   /*
@@ -1539,6 +1584,10 @@ const CleaningRequestItem = ({
    * ---------------------------------------------------------
    */
 
+  if (__DEV__) {
+    console.log('[CRI RENDER]', item?.requestId || item?._id, '| lat:', scheduleApartmentLat, '| lng:', scheduleApartmentLng);
+  }
+
   return (
     <Animated.View
       style={[
@@ -1628,13 +1677,8 @@ const CleaningRequestItem = ({
               styles.priceChip
             }
           >
-            <Text
-              style={
-                styles.priceText
-              }
-            >
-              {currency}
-              {totalFee}
+            <Text style={styles.priceText}>
+              {currencySymbol}{totalFee}
             </Text>
           </View>
         </View>
@@ -2154,4 +2198,5 @@ const createStyles = (
   });
 
 
-export default CleaningRequestItem;
+
+export default React.memo(CleaningRequestItem);

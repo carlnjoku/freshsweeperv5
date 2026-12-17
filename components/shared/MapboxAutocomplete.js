@@ -4,7 +4,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   View,
-  FlatList,
   ActivityIndicator,
 } from 'react-native';
 
@@ -353,13 +352,21 @@ const MapboxAutocomplete = ({
 
       {!apiState.loading && predictions.length > 0 && (
         <View style={styles.predictionsContainer}>
-          <FlatList
+          {/* <FlatList
             data={predictions}
             keyExtractor={(item) => item.id}
             renderItem={renderPrediction}
             keyboardShouldPersistTaps="handled"
             nestedScrollEnabled
-          />
+          /> */}
+
+          <View>
+            {predictions.map((item) => (
+              <React.Fragment key={item.id}>
+                {renderPrediction({ item })}
+              </React.Fragment>
+            ))}
+          </View>
 
           <AppText
             variant="caption"

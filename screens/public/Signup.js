@@ -15,6 +15,9 @@ import {
   StatusBar,
   View,
   TouchableOpacity,
+  KeyboardAvoidingView,   // ← add
+  Platform,               // ← add
+  InputAccessoryView,   // ← add
 } from 'react-native';
 
 import Button from '../../components/shared/Button';
@@ -75,6 +78,7 @@ export default function Signup({
   } = useNotification();
 
 
+  const PHONE_INPUT_ACCESSORY_ID = 'phone-input-accessory';
   // ---------------------------------------------------------------------------
   // STATE
   // ---------------------------------------------------------------------------
@@ -802,31 +806,29 @@ export default function Signup({
 
   return (
     <SafeAreaView
-      style={[
-        styles.container,
-        {
-          backgroundColor:
-            theme.background.default,
-        },
-      ]}
+    style={[
+      styles.container,
+      {
+        backgroundColor: theme.background.default,
+      },
+    ]}
+  >
+    <StatusBar
+      translucent
+      backgroundColor="transparent"
+      barStyle={isDark ? 'light-content' : 'dark-content'}
+    />
+
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={0}
     >
-      <StatusBar
-        translucent
-        backgroundColor="transparent"
-        barStyle={
-          isDark
-            ? 'light-content'
-            : 'dark-content'
-        }
-      />
-
-
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={
-          styles.scrollContent
-        }
+        contentContainerStyle={styles.scrollContent}
+        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       >
 
         {/* --------------------------------------------------------------- */}
@@ -1278,6 +1280,13 @@ export default function Signup({
               '(123) 456-7890'
             )}
             mode="outlined"
+            keyboardType="phone-pad"
+            returnKeyType="done"                                          // ← add
+            blurOnSubmit                                                  // ← add
+            onSubmitEditing={Keyboard.dismiss}                            // ← add
+            inputAccessoryViewID={                                        // ← add
+              Platform.OS === 'ios' ? PHONE_INPUT_ACCESSORY_ID : undefined
+            }
             outlineColor={
               errors.phone
                 ? theme.status.error
@@ -1303,7 +1312,7 @@ export default function Signup({
             onChangeText={
               handlePhoneChange
             }
-            keyboardType="phone-pad"
+          
             style={[
               styles.input,
               {
@@ -1421,6 +1430,35 @@ export default function Signup({
         </View>
 
       </ScrollView>
+      </KeyboardAvoidingView>
+      {Platform.OS === 'ios' && (
+        <InputAccessoryView nativeID={PHONE_INPUT_ACCESSORY_ID}>
+          <View
+            style={[
+              styles.accessoryBar,
+              {
+                backgroundColor: theme.surface.elevated,
+                borderTopColor: theme.border.default,
+              },
+            ]}
+          >
+            <TouchableOpacity
+              onPress={Keyboard.dismiss}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Text
+                style={[
+                  styles.accessoryDoneText,
+                  { color: theme.brand.primary },
+                ]}
+              >
+                {tSafe('done', 'Done')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </InputAccessoryView>
+      )}
     </SafeAreaView>
   );
 }
@@ -1513,6 +1551,19 @@ const styles = StyleSheet.create({
 
   loginLinkText: {
     fontWeight: '700',
+  },
+  accessoryBar: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  
+  accessoryDoneText: {
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

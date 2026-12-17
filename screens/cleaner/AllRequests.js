@@ -1,4 +1,11 @@
-import React, { useContext, useState } from 'react';
+import React, {
+  useContext,
+  useState,
+  useCallback,
+  useMemo,
+  useEffect,
+} from 'react';
+
 import {
   SafeAreaView,
   Text,
@@ -9,7 +16,10 @@ import {
   View,
   TouchableOpacity,
   RefreshControl,
+  ActivityIndicator,
+  Switch,
 } from 'react-native';
+
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import CleaningRequestItem from '../../components/cleaner/CleaningRequestItem';
@@ -17,415 +27,668 @@ import { AuthContext } from '../../context/AuthContext';
 import { tSafe } from '../../utils/tSafe';
 import { useTheme } from '../../theme';
 
-export default function AllRequests({ route }) {
+
+// ---------------------------------------------------------------------------
+// CONSTANTS
+// ---------------------------------------------------------------------------
+
+const PAGE_SIZE = 5;
+
+
+// ---------------------------------------------------------------------------
+// HELPERS
+// ---------------------------------------------------------------------------
+
+const categorizeStatus = (status) => {
+  if (
+    status === 'pending_payment' ||
+    status === 'payment_confirmed'
+  ) {
+    return 'accepted';
+  }
+
+  if (status === 'pending_acceptance') {
+    return 'pending';
+  }
+
+  if (status === 'declined') {
+    return 'declined';
+  }
+
+  return status;
+};
+
+const getStatusDisplayText = (status) => {
+  const category = categorizeStatus(status);
+
+  if (category === 'accepted') {
+    if (status === 'pending_payment') {
+      return tSafe('accepted_pending_payment', 'Accepted (Pending Payment)');
+    }
+    if (status === 'payment_confirmed') {
+      return tSafe(
+        'accepted_payment_confirmed',
+        'Accepted (Payment Confirmed)'
+      );
+    }
+    return tSafe('accepted', 'Accepted');
+  }
+
+  if (category === 'pending') {
+    return tSafe('pending_acceptance', 'Pending Acceptance');
+  }
+
+  if (category === 'declined') {
+    return tSafe('declined', 'Declined');
+  }
+
+  return status;
+};
+
+const getStatusIcon = (status) => {
+  const category = categorizeStatus(status);
+
+  switch (category) {
+    case 'accepted':
+      return 'check-circle';
+    case 'pending':
+      return 'clock-outline';
+    case 'declined':
+      return 'close-circle';
+    default:
+      return 'help-circle';
+  }
+};
+
+const getStatusColor = (status, theme) => {
+  const category = categorizeStatus(status);
+
+  switch (category) {
+    case 'accepted':
+      return theme.status.success;
+    case 'pending':
+      return theme.status.pending;
+    case 'declined':
+      return theme.status.error;
+    default:
+      return theme.text.muted;
+  }
+};
+
+// Extract a comparable timestamp from a request. Handles:
+//   • plain ISO string ("2026-12-05T00:00:27.394000")
+//   • Date object
+//   • MongoDB extended JSON ({ $date: "..." })
+//   • missing / invalid → 0 (sorts to bottom)
+const getRequestTimestamp = (request) => {
+  if (!request) return 0;
+
+  const raw =
+    request.created_at ||
+    request.createdAt ||
+    request.request_created_at ||
+    request.schedule?.created_at ||
+    request.schedule?.schedule?.created_at ||
+    0;
+
+  const value = raw?.$date || raw;
+
+  const ts = new Date(value).getTime();
+
+  return Number.isFinite(ts) ? ts : 0;
+};
+
+
+// Read the schedule's status across the various possible shapes.
+// Returns '' if no schedule status exists.
+const getRequestScheduleStatus = (request) => {
+  if (!request) return '';
+
+  return String(
+    request?.schedule?.schedule?.status ||
+    request?.schedule?.status ||
+    ''
+  )
+    .trim()
+    .toLowerCase();
+};
+
+const isOpenSchedule = (request) =>
+  getRequestScheduleStatus(request) === 'open';
+
+
+// ---------------------------------------------------------------------------
+// COMPONENT
+// ---------------------------------------------------------------------------
+
+function AllRequests({ route }) {
   const { currency } = useContext(AuthContext);
-  const { active_requests } = route.params || {};
+  const { active_requests = [] } = route.params || {};
 
   const { theme, isDark } = useTheme();
 
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
   const [refreshing, setRefreshing] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState('all');
+  const [showClosed, setShowClosed] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const styles = createStyles(theme);
+  // -------------------------------------------------------------------------
+  // RESET PAGINATION WHEN FILTER CHANGES
+  // -------------------------------------------------------------------------
 
-  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [selectedFilter]);
+
+  // -------------------------------------------------------------------------
   // REFRESH
-  // ---------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
 
-  const handleRefresh = () => {
+  const handleRefresh = useCallback(() => {
     setRefreshing(true);
 
-    // Simulate refresh
     setTimeout(() => {
       setRefreshing(false);
     }, 1500);
-  };
+  }, []);
 
-  // ---------------------------------------------------------------------------
-  // STATUS CATEGORIZATION
-  // ---------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // FILTER + SORT (latest first)
+  // -------------------------------------------------------------------------
 
-  const categorizeStatus = (status) => {
-    if (
-      status === 'pending_payment' ||
-      status === 'payment_confirmed'
-    ) {
-      return 'accepted';
+  const filteredRequests = useMemo(() => {
+    if (!Array.isArray(active_requests)) {
+      return [];
     }
+  
+    // Optional: limit to open schedules (default) or include all (toggle on).
+    const source = showClosed
+      ? active_requests
+      : active_requests.filter(isOpenSchedule);
+  
+    // Filter by status tab
+    const base =
+      selectedFilter === 'all'
+        ? [...source]
+        : source.filter(
+            (request) =>
+              categorizeStatus(request.status) === selectedFilter
+          );
+  
+    // Latest created_at on top.
+    base.sort(
+      (a, b) => getRequestTimestamp(b) - getRequestTimestamp(a)
+    );
+  
+    return base;
+  }, [active_requests, selectedFilter, showClosed]);
 
-    if (status === 'pending_acceptance') {
-      return 'pending';
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [selectedFilter, showClosed]);
+
+  // -------------------------------------------------------------------------
+  // PAGINATED SLICE
+  // -------------------------------------------------------------------------
+
+  const displayedRequests = useMemo(
+    () => filteredRequests.slice(0, visibleCount),
+    [filteredRequests, visibleCount]
+  );
+
+  const hasMore = visibleCount < filteredRequests.length;
+
+  const loadMore = useCallback(() => {
+    if (loadingMore || !hasMore) return;
+
+    setLoadingMore(true);
+
+    // Defer so the spinner can paint before the list grows.
+    requestAnimationFrame(() => {
+      setVisibleCount((prev) =>
+        Math.min(prev + PAGE_SIZE, filteredRequests.length)
+      );
+      setLoadingMore(false);
+    });
+  }, [loadingMore, hasMore, filteredRequests.length]);
+
+  const handleEndReached = useCallback(() => {
+    loadMore();
+  }, [loadMore]);
+
+  // -------------------------------------------------------------------------
+  // STATUS COUNTS (all-time, not page-scoped)
+  // -------------------------------------------------------------------------
+
+  const statusCounts = useMemo(() => {
+    if (!Array.isArray(active_requests)) {
+      return { pending: 0, accepted: 0, declined: 0, total: 0 };
     }
-
-    if (status === 'declined') {
-      return 'declined';
-    }
-
-    return status;
-  };
-
-  // ---------------------------------------------------------------------------
-  // FILTER REQUESTS
-  // ---------------------------------------------------------------------------
-
-  const filteredRequests =
-    active_requests?.filter((request) => {
-      if (selectedFilter === 'all') {
-        return true;
-      }
-
-      const category = categorizeStatus(request.status);
-
-      return category === selectedFilter;
-    }) || [];
-
-  // ---------------------------------------------------------------------------
-  // STATUS COUNTS
-  // ---------------------------------------------------------------------------
-
-  const getStatusCounts = () => {
+  
+    const source = showClosed
+      ? active_requests
+      : active_requests.filter(isOpenSchedule);
+  
     let pendingCount = 0;
     let acceptedCount = 0;
     let declinedCount = 0;
-
-    active_requests?.forEach((request) => {
+  
+    source.forEach((request) => {
       const category = categorizeStatus(request.status);
-
+  
       switch (category) {
         case 'pending':
           pendingCount++;
           break;
-
         case 'accepted':
           acceptedCount++;
           break;
-
         case 'declined':
           declinedCount++;
           break;
-
         default:
           break;
       }
     });
-
+  
     return {
       pending: pendingCount,
       accepted: acceptedCount,
       declined: declinedCount,
-      total: active_requests?.length || 0,
+      total: source.length,
     };
-  };
+  }, [active_requests, showClosed]);
 
-  const statusCounts = getStatusCounts();
+  // -------------------------------------------------------------------------
+  // LIST HANDLERS
+  // -------------------------------------------------------------------------
 
-  // ---------------------------------------------------------------------------
-  // STATUS DISPLAY TEXT
-  // ---------------------------------------------------------------------------
+  const keyExtractor = useCallback((item, index) => {
+    return String(item?._id || `req-idx-${index}`);
+  }, []);
 
-  const getStatusDisplayText = (status) => {
-    const category = categorizeStatus(status);
+  const renderItem = useCallback(
+    ({ item }) => {
+      const category = categorizeStatus(item.status);
+      const statusDisplayText = getStatusDisplayText(item.status);
+      const statusColor = getStatusColor(item.status, theme);
+      const statusIcon = getStatusIcon(item.status);
 
-    if (category === 'accepted') {
-      if (status === 'pending_payment') {
-        return tSafe(
-          'accepted_pending_payment',
-          'Accepted (Pending Payment)'
-        );
-      }
-
-      if (status === 'payment_confirmed') {
-        return tSafe(
-          'accepted_payment_confirmed',
-          'Accepted (Payment Confirmed)'
-        );
-      }
-
-      return tSafe('accepted', 'Accepted');
-    }
-
-    if (category === 'pending') {
-      return tSafe(
-        'pending_acceptance',
-        'Pending Acceptance'
+      return (
+        <CleaningRequestItem
+          item={item}
+          status={item.status}
+          category={category}
+          statusDisplayText={statusDisplayText}
+          statusColor={statusColor}
+          statusIcon={statusIcon}
+          currency={currency}
+        />
       );
-    }
+    },
+    [currency, theme]
+  );
 
-    if (category === 'declined') {
-      return tSafe('declined', 'Declined');
-    }
+  const itemSeparatorComponent = useCallback(
+    () => <View style={styles.separator} />,
+    [styles]
+  );
 
-    return status;
-  };
+  // -------------------------------------------------------------------------
+  // HEADER (stable element)
+  // -------------------------------------------------------------------------
 
-  // ---------------------------------------------------------------------------
-  // STATUS COLOR
-  // ---------------------------------------------------------------------------
+  const listHeaderComponent = useMemo(
+    () => (
+      <View style={styles.headerContainer}>
+        <Text style={styles.title}>
+          {tSafe('all_cleaning_requests', 'All Cleaning Requests')}
+        </Text>
 
-  const getStatusColor = (status) => {
-    const category = categorizeStatus(status);
+        <Text style={styles.subtitle}>
+          {tSafe(
+            'review_manage_requests',
+            "Review and manage all cleaning requests you've received"
+          )}
+        </Text>
 
-    switch (category) {
-      case 'accepted':
-        return theme.status.success;
+        <View style={styles.archiveToggleRow}>
+          <View style={styles.archiveToggleTextContainer}>
+            <Text style={styles.archiveToggleLabel}>
+              {showClosed
+                ? tSafe('showing_all_requests', 'Showing all requests')
+                : tSafe('showing_open_requests', 'Showing open requests only')}
+            </Text>
+            <Text style={styles.archiveToggleHint}>
+              {showClosed
+                ? tSafe(
+                    'archive_included_hint',
+                    'Including accepted, completed, and cancelled'
+                  )
+                : tSafe(
+                    'archive_excluded_hint',
+                    'Turn on to see past requests'
+                  )}
+            </Text>
+          </View>
+          <Switch
+            value={showClosed}
+            onValueChange={setShowClosed}
+            trackColor={{
+              false: theme.border.default,
+              true: theme.brand.primary,
+            }}
+            thumbColor={theme.button.primaryText}
+          />
+        </View>
 
-      case 'pending':
-        return theme.status.pending;
-
-      case 'declined':
-        return theme.status.error;
-
-      default:
-        return theme.text.muted;
-    }
-  };
-
-  // ---------------------------------------------------------------------------
-  // STATUS ICON
-  // ---------------------------------------------------------------------------
-
-  const getStatusIcon = (status) => {
-    const category = categorizeStatus(status);
-
-    switch (category) {
-      case 'accepted':
-        return 'check-circle';
-
-      case 'pending':
-        return 'clock-outline';
-
-      case 'declined':
-        return 'close-circle';
-
-      default:
-        return 'help-circle';
-    }
-  };
-
-  // ---------------------------------------------------------------------------
-  // HEADER
-  // ---------------------------------------------------------------------------
-
-  const ListHeaderComponent = () => (
-    <View style={styles.headerContainer}>
-      <Text style={styles.title}>
-        {tSafe(
-          'all_cleaning_requests',
-          'All Cleaning Requests'
-        )}
-      </Text>
-
-      <Text style={styles.subtitle}>
-        {tSafe(
-          'review_manage_requests',
-          "Review and manage all cleaning requests you've received"
-        )}
-      </Text>
-
-      {/* ------------------------------------------------------------------ */}
-      {/* FILTER TABS                                                        */}
-      {/* ------------------------------------------------------------------ */}
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filterTabsContainer}
-        contentContainerStyle={styles.filterTabsContent}
-      >
-        {/* ALL */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={[
-            styles.filterTab,
-            selectedFilter === 'all' && styles.filterTabActive,
-          ]}
-          onPress={() => setSelectedFilter('all')}
+        {/* Filter tabs */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterTabsContainer}
+          contentContainerStyle={styles.filterTabsContent}
         >
-          <Text
+          {/* ALL */}
+          <TouchableOpacity
+            activeOpacity={0.8}
             style={[
-              styles.filterTabText,
-              selectedFilter === 'all' &&
-                styles.filterTabTextActive,
+              styles.filterTab,
+              selectedFilter === 'all' && styles.filterTabActive,
             ]}
+            onPress={() => setSelectedFilter('all')}
           >
-            {tSafe('all', 'All')}
-          </Text>
-        </TouchableOpacity>
-
-        {/* PENDING */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={[
-            styles.filterTab,
-            selectedFilter === 'pending' &&
-              styles.filterTabActive,
-          ]}
-          onPress={() => setSelectedFilter('pending')}
-        >
-          <View style={styles.filterTabContent}>
-            <MaterialCommunityIcons
-              name="clock-outline"
-              size={14}
-              color={
-                selectedFilter === 'pending'
-                  ? theme.icon.inverse
-                  : theme.status.pending
-              }
-            />
-
             <Text
               style={[
                 styles.filterTabText,
-                selectedFilter === 'pending' &&
-                  styles.filterTabTextActive,
+                selectedFilter === 'all' && styles.filterTabTextActive,
               ]}
             >
-              {tSafe('pending_filter', 'Pending')} (
-              {statusCounts.pending})
+              {tSafe('all', 'All')}
             </Text>
-          </View>
-        </TouchableOpacity>
+          </TouchableOpacity>
 
-        {/* ACCEPTED */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={[
-            styles.filterTab,
-            selectedFilter === 'accepted' &&
-              styles.filterTabActive,
-          ]}
-          onPress={() => setSelectedFilter('accepted')}
-        >
-          <View style={styles.filterTabContent}>
-            <MaterialCommunityIcons
-              name="check-circle"
-              size={14}
-              color={
-                selectedFilter === 'accepted'
-                  ? theme.icon.inverse
-                  : theme.status.success
-              }
-            />
-
-            <Text
-              style={[
-                styles.filterTabText,
-                selectedFilter === 'accepted' &&
-                  styles.filterTabTextActive,
-              ]}
-            >
-              {tSafe('accepted_filter', 'Accepted')} (
-              {statusCounts.accepted})
-            </Text>
-          </View>
-        </TouchableOpacity>
-
-        {/* DECLINED */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={[
-            styles.filterTab,
-            selectedFilter === 'declined' &&
-              styles.filterTabActive,
-          ]}
-          onPress={() => setSelectedFilter('declined')}
-        >
-          <View style={styles.filterTabContent}>
-            <MaterialCommunityIcons
-              name="close-circle"
-              size={14}
-              color={
-                selectedFilter === 'declined'
-                  ? theme.icon.inverse
-                  : theme.status.error
-              }
-            />
-
-            <Text
-              style={[
-                styles.filterTabText,
-                selectedFilter === 'declined' &&
-                  styles.filterTabTextActive,
-              ]}
-            >
-              {tSafe('declined_filter', 'Declined')} (
-              {statusCounts.declined})
-            </Text>
-          </View>
-        </TouchableOpacity>
-      </ScrollView>
-
-      {/* ------------------------------------------------------------------ */}
-      {/* RESULTS                                                            */}
-      {/* ------------------------------------------------------------------ */}
-
-      <View style={styles.resultsContainer}>
-        <View style={styles.resultsHeader}>
-          <Text style={styles.resultsText}>
-            {tSafe(
-              'showing_x_requests',
-              'Showing {count} request{s}',
-              {
-                count: filteredRequests.length,
-                s:
-                  filteredRequests.length !== 1
-                    ? 's'
-                    : '',
-              }
-            )}
-          </Text>
-
-          {selectedFilter !== 'all' && (
-            <View
-              style={[
-                styles.filterBadge,
-                {
-                  backgroundColor:
-                    getStatusColor(selectedFilter) + '20',
-                },
-              ]}
-            >
+          {/* PENDING */}
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={[
+              styles.filterTab,
+              selectedFilter === 'pending' && styles.filterTabActive,
+            ]}
+            onPress={() => setSelectedFilter('pending')}
+          >
+            <View style={styles.filterTabContent}>
               <MaterialCommunityIcons
-                name={getStatusIcon(selectedFilter)}
-                size={12}
-                color={getStatusColor(selectedFilter)}
+                name="clock-outline"
+                size={14}
+                color={
+                  selectedFilter === 'pending'
+                    ? theme.icon.inverse
+                    : theme.status.pending
+                }
               />
-
               <Text
                 style={[
-                  styles.filterBadgeText,
+                  styles.filterTabText,
+                  selectedFilter === 'pending' &&
+                    styles.filterTabTextActive,
+                ]}
+              >
+                {tSafe('pending_filter', 'Pending')} ({statusCounts.pending})
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {/* ACCEPTED */}
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={[
+              styles.filterTab,
+              selectedFilter === 'accepted' && styles.filterTabActive,
+            ]}
+            onPress={() => setSelectedFilter('accepted')}
+          >
+            <View style={styles.filterTabContent}>
+              <MaterialCommunityIcons
+                name="check-circle"
+                size={14}
+                color={
+                  selectedFilter === 'accepted'
+                    ? theme.icon.inverse
+                    : theme.status.success
+                }
+              />
+              <Text
+                style={[
+                  styles.filterTabText,
+                  selectedFilter === 'accepted' &&
+                    styles.filterTabTextActive,
+                ]}
+              >
+                {tSafe('accepted_filter', 'Accepted')} ({statusCounts.accepted})
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {/* DECLINED */}
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={[
+              styles.filterTab,
+              selectedFilter === 'declined' && styles.filterTabActive,
+            ]}
+            onPress={() => setSelectedFilter('declined')}
+          >
+            <View style={styles.filterTabContent}>
+              <MaterialCommunityIcons
+                name="close-circle"
+                size={14}
+                color={
+                  selectedFilter === 'declined'
+                    ? theme.icon.inverse
+                    : theme.status.error
+                }
+              />
+              <Text
+                style={[
+                  styles.filterTabText,
+                  selectedFilter === 'declined' &&
+                    styles.filterTabTextActive,
+                ]}
+              >
+                {tSafe('declined_filter', 'Declined')} ({statusCounts.declined})
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </ScrollView>
+
+        {/* Results summary */}
+        <View style={styles.resultsContainer}>
+          <View style={styles.resultsHeader}>
+            <Text style={styles.resultsText}>
+              {tSafe(
+                'showing_x_requests',
+                'Showing {count} request{s}',
+                {
+                  count: filteredRequests.length,
+                  s: filteredRequests.length !== 1 ? 's' : '',
+                }
+              )}
+            </Text>
+
+            {selectedFilter !== 'all' && (
+              <View
+                style={[
+                  styles.filterBadge,
                   {
-                    color: getStatusColor(selectedFilter),
+                    backgroundColor:
+                      getStatusColor(selectedFilter, theme) + '20',
                   },
                 ]}
               >
-                {selectedFilter === 'pending'
-                  ? tSafe(
-                      'awaiting_response',
-                      'Awaiting Response'
-                    )
-                  : selectedFilter === 'accepted'
-                  ? tSafe(
-                      'in_progress_paid',
-                      'In Progress / Paid'
-                    )
-                  : tSafe(
-                      'not_available',
-                      'Not Available'
-                    )}
-              </Text>
-            </View>
-          )}
+                <MaterialCommunityIcons
+                  name={getStatusIcon(selectedFilter)}
+                  size={12}
+                  color={getStatusColor(selectedFilter, theme)}
+                />
+                <Text
+                  style={[
+                    styles.filterBadgeText,
+                    { color: getStatusColor(selectedFilter, theme) },
+                  ]}
+                >
+                  {selectedFilter === 'pending'
+                    ? tSafe('awaiting_response', 'Awaiting Response')
+                    : selectedFilter === 'accepted'
+                    ? tSafe('in_progress_paid', 'In Progress / Paid')
+                    : tSafe('not_available', 'Not Available')}
+                </Text>
+              </View>
+            )}
+          </View>
         </View>
       </View>
-    </View>
+    ),
+    [styles, theme, selectedFilter, statusCounts, filteredRequests.length]
   );
 
-  // ---------------------------------------------------------------------------
-  // EMPTY STATE
-  // ---------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // FOOTER — "Load More" + "Showing X of Y"
+  // -------------------------------------------------------------------------
 
-  const ListEmptyComponent = () => {
+  const listFooterComponent = useMemo(() => {
+    if (filteredRequests.length === 0) {
+      return null;
+    }
+
+    if (!hasMore) {
+      return (
+        <View style={styles.endOfListContainer}>
+          <Text style={styles.endOfListText}>
+            {tSafe('no_more_requests', "You've seen all requests")}
+          </Text>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.footer}>
+        <TouchableOpacity
+          style={[styles.loadMoreButton, loadingMore && styles.loadMoreDisabled]}
+          onPress={loadMore}
+          disabled={loadingMore}
+          activeOpacity={0.85}
+        >
+          {loadingMore ? (
+            <ActivityIndicator size="small" color={theme.brand.primary} />
+          ) : (
+            <Text style={styles.loadMoreButtonText}>
+              {tSafe('load_more', 'Load More')}
+            </Text>
+          )}
+        </TouchableOpacity>
+
+        <Text style={styles.footerHint}>
+          {tSafe(
+            'showing_x_of_y',
+            'Showing {shown} of {total}',
+            {
+              shown: Math.min(visibleCount, filteredRequests.length),
+              total: filteredRequests.length,
+            }
+          )}
+        </Text>
+      </View>
+    );
+  }, [
+    hasMore,
+    loadingMore,
+    visibleCount,
+    filteredRequests.length,
+    styles,
+    theme,
+    loadMore,
+  ]);
+
+  // -------------------------------------------------------------------------
+  // EMPTY STATE
+  // -------------------------------------------------------------------------
+
+  // const listEmptyComponent = useMemo(() => {
+  //   const emptyIcon =
+  //     selectedFilter === 'accepted'
+  //       ? 'check-circle'
+  //       : selectedFilter === 'declined'
+  //       ? 'close-circle'
+  //       : selectedFilter === 'pending'
+  //       ? 'clock-outline'
+  //       : 'calendar-search';
+
+  //   return (
+  //     <View style={styles.emptyContainer}>
+  //       <View style={styles.emptyIconContainer}>
+  //         <MaterialCommunityIcons
+  //           name={emptyIcon}
+  //           size={52}
+  //           color={theme.icon.muted}
+  //         />
+  //       </View>
+
+  //       <Text style={styles.emptyTitle}>
+  //         {selectedFilter === 'all'
+  //           ? tSafe('no_cleaning_requests', 'No Cleaning Requests')
+  //           : tSafe('no_filter_requests', 'No {filter} requests', {
+  //               filter: tSafe(selectedFilter, selectedFilter),
+  //             })}
+  //       </Text>
+
+  //       <Text style={styles.emptyText}>
+  //         {selectedFilter === 'all'
+  //           ? tSafe(
+  //               'no_requests_yet',
+  //               "You haven't received any cleaning requests yet."
+  //             )
+  //           : selectedFilter === 'pending'
+  //           ? tSafe(
+  //               'no_pending_requests',
+  //               "You don't have any pending acceptance requests."
+  //             )
+  //           : selectedFilter === 'accepted'
+  //           ? tSafe(
+  //               'no_accepted_requests',
+  //               "You don't have any accepted requests."
+  //             )
+  //           : tSafe(
+  //               'no_declined_requests',
+  //               "You don't have any declined requests."
+  //             )}
+  //       </Text>
+
+  //       {selectedFilter !== 'all' && (
+  //         <TouchableOpacity
+  //           activeOpacity={0.85}
+  //           style={styles.viewAllButton}
+  //           onPress={() => setSelectedFilter('all')}
+  //         >
+  //           <Text style={styles.viewAllButtonText}>
+  //             {tSafe('view_all_requests', 'View All Requests')}
+  //           </Text>
+  //         </TouchableOpacity>
+  //       )}
+  //     </View>
+  //   );
+  // }, [styles, theme, selectedFilter]);
+
+  const listEmptyComponent = useMemo(() => {
+    const isEmptyDueToArchive =
+      !showClosed &&
+      Array.isArray(active_requests) &&
+      active_requests.length > 0 &&
+      !active_requests.some(isOpenSchedule);
+  
     const emptyIcon =
       selectedFilter === 'accepted'
         ? 'check-circle'
@@ -433,8 +696,10 @@ export default function AllRequests({ route }) {
         ? 'close-circle'
         : selectedFilter === 'pending'
         ? 'clock-outline'
+        : isEmptyDueToArchive
+        ? 'archive-outline'
         : 'calendar-search';
-
+  
     return (
       <View style={styles.emptyContainer}>
         <View style={styles.emptyIconContainer}>
@@ -444,27 +709,24 @@ export default function AllRequests({ route }) {
             color={theme.icon.muted}
           />
         </View>
-
+  
         <Text style={styles.emptyTitle}>
-          {selectedFilter === 'all'
-            ? tSafe(
-                'no_cleaning_requests',
-                'No Cleaning Requests'
-              )
-            : tSafe(
-                'no_filter_requests',
-                'No {filter} requests',
-                {
-                  filter: tSafe(
-                    selectedFilter,
-                    selectedFilter
-                  ),
-                }
-              )}
+          {isEmptyDueToArchive
+            ? tSafe('no_open_requests', 'No Open Requests')
+            : selectedFilter === 'all'
+            ? tSafe('no_cleaning_requests', 'No Cleaning Requests')
+            : tSafe('no_filter_requests', 'No {filter} requests', {
+                filter: tSafe(selectedFilter, selectedFilter),
+              })}
         </Text>
-
+  
         <Text style={styles.emptyText}>
-          {selectedFilter === 'all'
+          {isEmptyDueToArchive
+            ? tSafe(
+                'no_open_requests_hint',
+                "There are no open requests right now. Toggle on the switch above to see past requests."
+              )
+            : selectedFilter === 'all'
             ? tSafe(
                 'no_requests_yet',
                 "You haven't received any cleaning requests yet."
@@ -484,90 +746,59 @@ export default function AllRequests({ route }) {
                 "You don't have any declined requests."
               )}
         </Text>
-
-        {selectedFilter !== 'all' && (
+  
+        {!isEmptyDueToArchive && selectedFilter !== 'all' && (
           <TouchableOpacity
             activeOpacity={0.85}
             style={styles.viewAllButton}
             onPress={() => setSelectedFilter('all')}
           >
             <Text style={styles.viewAllButtonText}>
-              {tSafe(
-                'view_all_requests',
-                'View All Requests'
-              )}
+              {tSafe('view_all_requests', 'View All Requests')}
             </Text>
           </TouchableOpacity>
         )}
       </View>
     );
-  };
+  }, [styles, theme, selectedFilter, showClosed, active_requests]);
 
-  // ---------------------------------------------------------------------------
-  // RENDER REQUEST
-  // ---------------------------------------------------------------------------
-
-  const renderItem = ({ item }) => {
-    const category = categorizeStatus(item.status);
-    const statusDisplayText =
-      getStatusDisplayText(item.status);
-    const statusColor = getStatusColor(item.status);
-    const statusIcon = getStatusIcon(item.status);
-
-    return (
-      <CleaningRequestItem
-        item={item}
-        status={item.status}
-        category={category}
-        statusDisplayText={statusDisplayText}
-        statusColor={statusColor}
-        statusIcon={statusIcon}
-        currency={currency}
-      />
-    );
-  };
-
-  // ---------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
   // RENDER
-  // ---------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar
-        barStyle={
-          isDark ? 'light-content' : 'dark-content'
-        }
+        barStyle={isDark ? 'light-content' : 'dark-content'}
         backgroundColor={theme.background.default}
       />
 
       <FlatList
-        data={filteredRequests}
+        data={displayedRequests}
         renderItem={renderItem}
-        ListHeaderComponent={<ListHeaderComponent />}
-        ListEmptyComponent={<ListEmptyComponent />}
-        ItemSeparatorComponent={() => (
-          <View style={styles.separator} />
-        )}
-        keyExtractor={(item, index) =>
-          item._id || index.toString()
-        }
+        ListHeaderComponent={listHeaderComponent}
+        ListEmptyComponent={listEmptyComponent}
+        ListFooterComponent={listFooterComponent}
+        // ItemSeparatorComponent={itemSeparatorComponent}
+        keyExtractor={keyExtractor}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.contentContainer}
+        // onEndReached={handleEndReached}
+        // onEndReachedThreshold={0.5}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
             colors={[theme.brand.primary]}
             tintColor={theme.brand.primary}
-            progressBackgroundColor={
-              theme.surface.elevated
-            }
+            progressBackgroundColor={theme.surface.elevated}
           />
         }
       />
     </SafeAreaView>
   );
 }
+
 
 // =============================================================================
 // STYLES
@@ -585,9 +816,7 @@ const createStyles = (theme) =>
       paddingBottom: 24,
     },
 
-    // -------------------------------------------------------------------------
     // HEADER
-    // -------------------------------------------------------------------------
 
     headerContainer: {
       paddingTop: 20,
@@ -610,9 +839,7 @@ const createStyles = (theme) =>
       marginBottom: 20,
     },
 
-    // -------------------------------------------------------------------------
     // FILTERS
-    // -------------------------------------------------------------------------
 
     filterTabsContainer: {
       marginBottom: 16,
@@ -657,9 +884,7 @@ const createStyles = (theme) =>
       fontWeight: '600',
     },
 
-    // -------------------------------------------------------------------------
-    // RESULTS
-    // -------------------------------------------------------------------------
+    // RESULTS SUMMARY
 
     resultsContainer: {
       paddingVertical: 12,
@@ -696,9 +921,7 @@ const createStyles = (theme) =>
       fontWeight: '600',
     },
 
-    // -------------------------------------------------------------------------
     // EMPTY STATE
-    // -------------------------------------------------------------------------
 
     emptyContainer: {
       alignItems: 'center',
@@ -753,13 +976,94 @@ const createStyles = (theme) =>
       color: theme.button.primaryText,
     },
 
-    // -------------------------------------------------------------------------
     // LIST
-    // -------------------------------------------------------------------------
 
     separator: {
       height: 1,
       backgroundColor: theme.divider,
       marginVertical: 8,
     },
+
+    // PAGINATION FOOTER
+
+    footer: {
+      paddingTop: 20,
+      paddingBottom: 12,
+      alignItems: 'center',
+      gap: 10,
+    },
+
+    loadMoreButton: {
+      minHeight: 42,
+      paddingHorizontal: 24,
+      paddingVertical: 10,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.surface.elevated,
+      borderWidth: 1,
+      borderColor: theme.brand.primary,
+      minWidth: 160,
+    },
+
+    loadMoreDisabled: {
+      opacity: 0.6,
+    },
+
+    loadMoreButtonText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.brand.primary,
+    },
+
+    footerHint: {
+      fontSize: 12,
+      color: theme.text.muted,
+      textAlign: 'center',
+    },
+
+    endOfListContainer: {
+      paddingVertical: 20,
+      alignItems: 'center',
+    },
+
+    endOfListText: {
+      fontSize: 12,
+      color: theme.text.muted,
+      fontStyle: 'italic',
+    },
+
+    archiveToggleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: 12,
+      backgroundColor: theme.surface.elevated,
+      borderWidth: 1,
+      borderColor: theme.border.default,
+      marginBottom: 16,
+    },
+    
+    archiveToggleTextContainer: {
+      flex: 1,
+      paddingRight: 12,
+    },
+    
+    archiveToggleLabel: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.text.primary,
+      marginBottom: 2,
+    },
+    
+    archiveToggleHint: {
+      fontSize: 11,
+      color: theme.text.muted,
+      lineHeight: 15,
+    },
   });
+
+
+export default React.memo(AllRequests);

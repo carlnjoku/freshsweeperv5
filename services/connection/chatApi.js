@@ -14,13 +14,6 @@ export const setChatAuthToken = (token) => {
   api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 };
 
-// Fetch all conversations
-// export const getConversations = async (currentUserId) => {
-    
-// //   const res = await api.get('/api/conversations/get_messages');
-//   const res = await api.get(`/api/conversations/get_messages?debug_user_id=${currentUserId}`);
-//   return res.data;
-// };
 
 export const getConversations = async (currentUserId, lang = 'en') => {
     const response = await api.get(`/api/conversations/get_messages?debug_user_id=${currentUserId}&lang=${lang}`);
@@ -97,6 +90,47 @@ export const uploadImage = async (uri) => {
   return res.data.url;
 };
 
+
+export const uploadChatImage = async (uri) => {
+  if (!uri) {
+    throw new Error('No image URI provided for chat upload.');
+  }
+
+  const extension =
+    uri.split('.').pop()?.split('?')[0]?.toLowerCase() || 'jpg';
+
+  const mimeType =
+    extension === 'png'  ? 'image/png'  :
+    extension === 'gif'  ? 'image/gif'  :
+    extension === 'webp' ? 'image/webp' :
+    extension === 'heic' ? 'image/heic' :
+                           'image/jpeg';
+
+  const formData = new FormData();
+  formData.append('file', {          // ← field name is 'file' to match FastAPI's UploadFile param
+    uri,
+    type: mimeType,
+    name: `chat_${Date.now()}.${extension}`,
+  });
+
+  const res = await api.post(
+    '/api/task_photos/upload-chat-image',
+    formData,
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      // longer timeout for image uploads
+      timeout: 30000,
+    }
+  );
+
+  const uploadedUrl = res?.data?.url;
+
+  if (!uploadedUrl) {
+    throw new Error('Chat image upload succeeded but no URL was returned.');
+  }
+
+  return uploadedUrl;
+};
 
 
 

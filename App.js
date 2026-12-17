@@ -123,7 +123,13 @@ export default function App() {
     fetchTranslations();
   }, []);
 
+  useEffect(() => {
+    const resetOnboarding = async () => {
+      await AsyncStorage.removeItem('@app_onboarding_shown');
+    };
   
+    resetOnboarding();
+  }, []);
 
   const fetchTranslations = async () => {
     try {

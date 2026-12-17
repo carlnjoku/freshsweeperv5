@@ -9,7 +9,7 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>$(DEVELOPMENT_LANGUAGE)</string>
     <key>CFBundleDisplayName</key>
-    <string>freshsweeper</string>
+    <string>Freshsweeper</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
@@ -29,8 +29,8 @@
       <dict>
         <key>CFBundleURLSchemes</key>
         <array>
-          <string>com.flavoursoft.freshsweeperv5</string>
-          <string>com.flavoursoft.freshsweeperv5</string>
+          <string>com.nexalura.freshsweeper</string>
+          <string>com.nexalura.freshsweeper</string>
         </array>
       </dict>
     </array>
@@ -53,6 +53,8 @@
     </dict>
     <key>NSCameraUsageDescription</key>
     <string>Allow $(PRODUCT_NAME) to access your camera.</string>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>Allow $(PRODUCT_NAME) to access your location</string>
     <key>NSLocationAlwaysUsageDescription</key>
     <string>This app needs your location to send job updates and track cleaner progress.</string>
     <key>NSLocationWhenInUseUsageDescription</key>

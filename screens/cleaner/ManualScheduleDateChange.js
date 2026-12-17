@@ -1625,7 +1625,7 @@ const ManualScheduleDateChange = () => {
               ]}
             >
               <MaterialCommunityIcons
-                name="calendar-edit-outline"
+                name="calendar-edit"
                 size={22}
                 color={
                   theme.brand.primary

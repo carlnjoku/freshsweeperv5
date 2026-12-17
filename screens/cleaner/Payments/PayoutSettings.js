@@ -140,15 +140,20 @@ const PayoutSettings = () => {
     } catch (error) {
 
       console.error(
-        'Error fetching payout settings:',
-        error
+        'Payout settings request failed:',
+        {
+          status: error?.response?.status,
+          response: error?.response?.data,
+          url: error?.config?.url,
+          method: error?.config?.method,
+        }
       );
-
+    
       if (isStripeAccountMissingError(error)) {
-
+    
         setHasStripeAccount(false);
         setLoadError(false);
-
+    
         setPayoutData({
           success: true,
           hasStripeAccount: false,
@@ -167,11 +172,9 @@ const PayoutSettings = () => {
           payoutSchedule: null,
           currency: 'usd',
         });
-
+    
       } else {
-
         setLoadError(true);
-
       }
 
     } finally {
@@ -1474,9 +1477,15 @@ const PayoutSettings = () => {
         {renderHeader()}
 
 
-        {hasStripeAccount
+        {/* {hasStripeAccount
           ? renderConnectedAccount()
-          : renderStripeConnection()}
+          : renderStripeConnection()} */}
+
+        {loadError
+          ? renderLoadError()
+          : hasStripeAccount
+            ? renderConnectedAccount()
+            : renderStripeConnection()}
 
       </ScrollView>
 

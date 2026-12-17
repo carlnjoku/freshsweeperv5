@@ -42,6 +42,7 @@ import { useWebSocket } from '../../context/WebsocketContext';
 import {
   getConversations,
   markConversationRead,
+  createConversation,
 } from '../../services/connection/chatApi';
 
 import ROUTES from '../../constants/routes';
@@ -49,6 +50,7 @@ import { LanguageContext } from '../../context/LanguageContext';
 import { tSafe } from '../../utils/tSafe';
 import { useTheme } from '../../theme';
 
+const AI_AGENT_ID = 'freshsweeper_ai_agent';
 
 export default function Messages({ navigation }) {
   const {
@@ -112,6 +114,42 @@ export default function Messages({ navigation }) {
     );
   };
 
+  
+
+  // 1. Update openAIConcierge (around line 105) to pass { conversation: aiConv }
+  const openAIConcierge = async () => {
+    try {
+      let aiConv = conversations.find(
+        (c) => (c?.otherUser?.id || c?.other_user?.id) === AI_AGENT_ID
+      );
+
+      if (!aiConv) {
+        const created = await createConversation(currentUserId, AI_AGENT_ID);
+        aiConv = {
+          id: created?.id || created?._id || created?.conversation_id,
+          otherUser: {
+            id: AI_AGENT_ID,
+            firstname: 'Freshsweeper',
+            lastname: 'AI Concierge',
+            avatar: null,
+          },
+          lastMessage: null,
+          unreadCount: 0,
+        };
+      } else if (Number(aiConv?.unreadCount || aiConv?.unread_count || 0) > 0) {
+        markConversationRead(aiConv.id, currentUserId).catch(() => {});
+      }
+
+      // Matches your handleChatPress navigation shape: { conversation: ... }
+      navigation.navigate(conversationRoute, {
+        conversation: aiConv,
+      });
+    } catch (err) {
+      console.error('Failed to open AI Concierge:', err);
+    }
+  };
+  
+
 
   // ---------------------------------------------------------------------------
   // NORMALIZE CONVERSATION SCHEDULE
@@ -152,17 +190,39 @@ export default function Messages({ navigation }) {
   };
 
 
+  // const getMessagePreview = (item) => {
+  //   const lastMessage =
+  //     getLastMessage(item);
+
+  //   if (lastMessage?.image) {
+  //     return tSafe('image_preview', '📷 Image');
+  //   }
+
+  //   return truncateString(
+  //     lastMessage?.text || ''
+  //   );
+  // };
+
   const getMessagePreview = (item) => {
-    const lastMessage =
-      getLastMessage(item);
-
-    if (lastMessage?.image) {
-      return tSafe('image_preview', '📷 Image');
+    const lastMessage = getLastMessage(item);
+  
+    // Support both shapes: new `images` array, legacy `image` string.
+    const images = Array.isArray(lastMessage?.images)
+      ? lastMessage.images
+      : lastMessage?.image
+        ? [lastMessage.image]
+        : [];
+  
+    if (images.length > 0) {
+      return images.length === 1
+        ? tSafe('image_preview', '📷 Image')
+        : tSafe('images_preview', '📷 {{count}} Images').replace(
+            '{{count}}',
+            String(images.length)
+          );
     }
-
-    return truncateString(
-      lastMessage?.text || ''
-    );
+  
+    return truncateString(lastMessage?.text || '');
   };
 
 
@@ -1660,6 +1720,203 @@ useEffect(() => {
     </View>
   );
 
+  // Helper to render the pinned AI Concierge card at the top of the inbox
+  // 2. Update renderPinnedAIAgent (around line 980) with aligned margins & unread badge
+  // const renderPinnedAIAgent = () => {
+  //   if (userType === 'cleaner') return null;
+
+  //   const existingAiConv = conversations.find(
+  //     (c) => (c?.otherUser?.id || c?.other_user?.id) === AI_AGENT_ID
+  //   );
+  //   const aiUnread = Number(
+  //     existingAiConv?.unreadCount || existingAiConv?.unread_count || 0
+  //   );
+  //   const lastAiMsg =
+  //     existingAiConv && getMessagePreview(existingAiConv)
+  //       ? getMessagePreview(existingAiConv)
+  //       : 'Ask about cleaning schedules, AI room scores & photos ✨';
+
+  //   return (
+  //     <TouchableOpacity
+  //       activeOpacity={0.85}
+  //       onPress={openAIConcierge}
+  //       style={{
+  //         flexDirection: 'row',
+  //         alignItems: 'center',
+  //         padding: 16,
+  //         marginBottom: 12,
+  //         borderRadius: 16,
+  //         backgroundColor: isDark ? '#1E293B' : '#F0F7FF',
+  //         borderWidth: 1,
+  //         borderColor: theme.brand.primary,
+  //       }}
+  //     >
+  //       <View
+  //         style={{
+  //           width: 52,
+  //           height: 52,
+  //           borderRadius: 26,
+  //           backgroundColor: theme.brand.primary,
+  //           justifyContent: 'center',
+  //           alignItems: 'center',
+  //           marginRight: 14,
+  //         }}
+  //       >
+  //         <Ionicons name="sparkles" size={24} color="#FFFFFF" />
+  //       </View>
+
+  //       <View style={{ flex: 1 }}>
+  //         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+  //           <Text
+  //             style={{
+  //               fontSize: 16,
+  //               fontWeight: '700',
+  //               color: theme.text.primary,
+  //             }}
+  //           >
+  //             Freshsweeper AI Concierge
+  //           </Text>
+  //           <View
+  //             style={{
+  //               marginLeft: 8,
+  //               paddingHorizontal: 6,
+  //               paddingVertical: 2,
+  //               borderRadius: 6,
+  //               backgroundColor: theme.brand.primary,
+  //             }}
+  //           >
+  //             <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '700' }}>
+  //               AI
+  //             </Text>
+  //           </View>
+  //         </View>
+
+  //         <Text
+  //           numberOfLines={1}
+  //           style={{
+  //             marginTop: 4,
+  //             fontSize: 13,
+  //             color: theme.text.secondary,
+  //           }}
+  //         >
+  //           {lastAiMsg}
+  //         </Text>
+  //       </View>
+
+  //       {aiUnread > 0 ? (
+  //         <View style={styles.unreadBadge}>
+  //           <Text style={styles.unreadCount}>{aiUnread}</Text>
+  //         </View>
+  //       ) : (
+  //         <Ionicons name="chevron-forward" size={18} color={theme.text.muted} />
+  //       )}
+  //     </TouchableOpacity>
+  //   );
+  // };
+
+  const renderPinnedAIAgent = () => {
+    const isCleaner = userType === 'cleaner';
+
+    const existingAiConv = conversations.find(
+      (c) => (c?.otherUser?.id || c?.other_user?.id) === AI_AGENT_ID
+    );
+    const aiUnread = Number(
+      existingAiConv?.unreadCount || existingAiConv?.unread_count || 0
+    );
+
+    const defaultSubtitle = isCleaner
+      ? 'Check AI room scores, flagged spots & staging tips ✨'
+      : 'Ask about cleaning schedules, AI room scores & photos ✨';
+
+    const lastAiMsg =
+      existingAiConv && getMessagePreview(existingAiConv)
+        ? getMessagePreview(existingAiConv)
+        : defaultSubtitle;
+
+    const cardTitle = isCleaner
+      ? 'Freshsweeper Quality Coach'
+      : 'Freshsweeper AI Concierge';
+
+    return (
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={openAIConcierge}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          padding: 16,
+          marginBottom: 12,
+          borderRadius: 16,
+          backgroundColor: isDark ? '#1E293B' : '#F0F7FF',
+          borderWidth: 1,
+          borderColor: theme.brand.primary,
+        }}
+      >
+        <View
+          style={{
+            width: 52,
+            height: 52,
+            borderRadius: 26,
+            backgroundColor: theme.brand.primary,
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginRight: 14,
+          }}
+        >
+          <Ionicons name="sparkles" size={24} color="#FFFFFF" />
+        </View>
+
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text
+              style={{
+                fontSize: 16,
+                fontWeight: '700',
+                color: theme.text.primary,
+              }}
+            >
+              {cardTitle}
+            </Text>
+            <View
+              style={{
+                marginLeft: 8,
+                paddingHorizontal: 6,
+                paddingVertical: 2,
+                borderRadius: 6,
+                backgroundColor: theme.brand.primary,
+              }}
+            >
+              <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '700' }}>
+                AI
+              </Text>
+            </View>
+          </View>
+
+          <Text
+            numberOfLines={1}
+            style={{
+              marginTop: 4,
+              fontSize: 13,
+              color: theme.text.secondary,
+            }}
+          >
+            {lastAiMsg}
+          </Text>
+        </View>
+
+        {aiUnread > 0 ? (
+          <View style={styles.unreadBadge}>
+            <Text style={styles.unreadCount}>{aiUnread}</Text>
+          </View>
+        ) : (
+          <Ionicons name="chevron-forward" size={18} color={theme.text.muted} />
+        )}
+      </TouchableOpacity>
+    );
+  };
+
+
+
 
   // ============================================================
   // RENDER
@@ -1707,56 +1964,83 @@ useEffect(() => {
           </Text>
         </View>
       ) : (
+        // 3. Update <FlatList> (around line 1068) to mount ListHeaderComponent & filter out duplicate AI row
         <FlatList
-          data={
-            filteredConversations
+          data={filteredConversations.filter(
+            (c) => (c?.otherUser?.id || c?.other_user?.id) !== AI_AGENT_ID
+          )}
+          ListHeaderComponent={renderPinnedAIAgent}
+          renderItem={renderItem}
+          keyExtractor={(item, index) =>
+            String(item?.id || item?._id || index)
           }
-          renderItem={
-            renderItem
-          }
-          keyExtractor={(
-            item,
-            index
-          ) =>
-            String(
-              item?.id ||
-              item?._id ||
-              index
-            )
-          }
-          ListEmptyComponent={
-            emptyList
-          }
-          showsVerticalScrollIndicator={
-            false
-          }
+          ListEmptyComponent={emptyList}
+          showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             styles.listContent,
-            filteredConversations.length ===
-              0 &&
-              styles.emptyListContent,
+            filteredConversations.length === 0 && styles.emptyListContent,
           ]}
           refreshControl={
             <RefreshControl
-              refreshing={
-                refreshing
-              }
-              onRefresh={
-                onRefresh
-              }
-              colors={[
-                theme.brand.primary,
-              ]}
-              tintColor={
-                theme.brand.primary
-              }
-              progressBackgroundColor={
-                theme.surface
-                  .elevated
-              }
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[theme.brand.primary]}
+              tintColor={theme.brand.primary}
+              progressBackgroundColor={theme.surface.elevated}
             />
           }
         />
+
+        // <FlatList
+        //   data={
+        //     filteredConversations
+        //   }
+        //   renderItem={
+        //     renderItem
+        //   }
+        //   keyExtractor={(
+        //     item,
+        //     index
+        //   ) =>
+        //     String(
+        //       item?.id ||
+        //       item?._id ||
+        //       index
+        //     )
+        //   }
+        //   ListEmptyComponent={
+        //     emptyList
+        //   }
+        //   showsVerticalScrollIndicator={
+        //     false
+        //   }
+        //   contentContainerStyle={[
+        //     styles.listContent,
+        //     filteredConversations.length ===
+        //       0 &&
+        //       styles.emptyListContent,
+        //   ]}
+        //   refreshControl={
+        //     <RefreshControl
+        //       refreshing={
+        //         refreshing
+        //       }
+        //       onRefresh={
+        //         onRefresh
+        //       }
+        //       colors={[
+        //         theme.brand.primary,
+        //       ]}
+        //       tintColor={
+        //         theme.brand.primary
+        //       }
+        //       progressBackgroundColor={
+        //         theme.surface
+        //           .elevated
+        //       }
+        //     />
+        //   }
+        // />
       )}
     </SafeAreaView>
   );

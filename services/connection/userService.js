@@ -241,7 +241,7 @@ class UserService {
     }
 
     
-
+    
 
     
 
@@ -497,6 +497,13 @@ class UserService {
     createReplacementPaymentIntent(data) {
       return http.post(
         '/api/stripes/create-replacement-payment-intent',
+        data
+      );
+    }
+
+    createCleanerBonusPaymentIntent(data) {
+      return http.post(
+        '/api/stripes/create-cleaner-bonus-payment-intent',
         data
       );
     }

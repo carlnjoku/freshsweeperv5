@@ -15,19 +15,47 @@
       },
       "oauth_client": [
         {
-          "client_id": "283581670255-d8sg2cdb5k6hacrectncl1dob0e3cak8.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.flavoursoft.freshsweeperv5",
-            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
-          }
-        },
+          "client_id": "283581670255-msuq25nmqsthnmqi4f9n1r13eap58ed6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
         {
-          "client_id": "283581670255-nd63nb1i71ofalvgcr22up6gdojvtbc2.apps.googleusercontent.com",
+          "current_key": "AIzaSyB5rvWFZTFVYeOweeRrWnuTBSVswUOhnpw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "283581670255-bg5umkf8vnai35ur0hp1i6cepv5fko1v.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "283581670255-i89tij454i1l0705lovhrthq7n761b5a.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.nexalura.freshsweeper"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:283581670255:android:edd78bf43ac55c9494be9a",
+        "android_client_info": {
+          "package_name": "com.nexalura.freshsweeper"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "283581670255-53o4m0407lutcuslof2pmrdpc13drtv6.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.flavoursoft.freshsweeperv5",
-            "certificate_hash": "70d992976d232853535159a36c5e2a93ad15adc8"
+            "package_name": "com.nexalura.freshsweeper",
+            "certificate_hash": "458953a299f08d5d7689cec94a8631f361bda765"
           }
         },
         {
@@ -51,7 +79,7 @@
               "client_id": "283581670255-i89tij454i1l0705lovhrthq7n761b5a.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.flavoursoft.freshsweeperv5"
+                "bundle_id": "com.nexalura.freshsweeper"
               }
             }
           ]

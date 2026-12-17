@@ -175,6 +175,7 @@ http.interceptors.response.use(
 
         const newAccessToken = response.data.access_token;
         console.log('🔑 New access token:', newAccessToken ? newAccessToken.substring(0, 30) + '...' : 'null');
+        // console.log('🔑 New access token:', newAccessToken ? newAccessToken : 'null');
 
         if (!newAccessToken) throw new Error('No access token in refresh response');
 

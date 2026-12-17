@@ -1287,7 +1287,6 @@ import {
   Alert,
   FlatList,
   ActivityIndicator,
-  Switch,
 } from 'react-native';
 
 import { LinearGradient } from 'expo-linear-gradient';
@@ -2189,40 +2188,6 @@ export default function PropertyDashboard({ route }) {
       }
     };
 
-  // ---------------------------------------------------------------------------
-  // Toggle sync
-  // ---------------------------------------------------------------------------
-
-  const toggleSync =
-    async calendar => {
-      try {
-        await userService.updateSyncCalendar(
-          calendar._id,
-          {
-            enabled:
-              !calendar.enabled,
-          }
-        );
-
-        await fetchSyncedCalendars();
-      } catch (error) {
-        console.error(
-          'Error toggling sync:',
-          error
-        );
-
-        Alert.alert(
-          tSafe(
-            'error_title',
-            'Error'
-          ),
-          tSafe(
-            'failed_update_sync',
-            'Failed to update sync status'
-          )
-        );
-      }
-    };
 
   // ---------------------------------------------------------------------------
   // Platform name
@@ -2483,35 +2448,64 @@ export default function PropertyDashboard({ route }) {
   // Render calendar
   // ---------------------------------------------------------------------------
 
-  const renderCalendar = ({
-    item,
-  }) => {
-    const platformName =
-      getPlatformName(
-        item.platform
-      );
-
+  const renderCalendar = ({ item }) => {
+    const platformName = getPlatformName(item.platform);
+    const isEnabled = item.enabled !== false;
+  
     return (
-      <View
-        style={
-          styles.calendarItem
-        }
-      >
-        <View
-          style={
-            styles.calendarInfo
-          }
-        >
-          <AppText
-            variant="body"
-            style={[
-              styles.calendarName,
-              themedStyles.calendarName,
-            ]}
-          >
-            {platformName}
-          </AppText>
-
+      <View style={styles.calendarItem}>
+        <View style={styles.calendarInfo}>
+          <View style={styles.calendarNameRow}>
+            <AppText
+              variant="body"
+              style={[
+                styles.calendarName,
+                themedStyles.calendarName,
+              ]}
+              numberOfLines={1}
+            >
+              {platformName}
+            </AppText>
+  
+            <View
+              style={[
+                styles.syncStatusBadge,
+                {
+                  backgroundColor: isEnabled
+                    ? `${theme.status.success}18`
+                    : theme.surface.elevated,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.syncStatusDot,
+                  {
+                    backgroundColor: isEnabled
+                      ? theme.status.success
+                      : theme.text.muted,
+                  },
+                ]}
+              />
+  
+              <AppText
+                variant="caption"
+                style={[
+                  styles.syncStatusText,
+                  {
+                    color: isEnabled
+                      ? theme.status.success
+                      : theme.text.secondary,
+                  },
+                ]}
+              >
+                {isEnabled
+                  ? tSafe('sync_active', 'Active')
+                  : tSafe('sync_paused', 'Paused')}
+              </AppText>
+            </View>
+          </View>
+  
           <AppText
             variant="caption"
             style={[
@@ -2522,12 +2516,9 @@ export default function PropertyDashboard({ route }) {
           >
             {item.ical_url ||
               item.calendar_url ||
-              tSafe(
-                'no_url_provided',
-                'No URL provided'
-              )}
+              tSafe('no_url_provided', 'No URL provided')}
           </AppText>
-
+  
           {item.last_synced && (
             <AppText
               variant="caption"
@@ -2536,53 +2527,23 @@ export default function PropertyDashboard({ route }) {
                 themedStyles.calendarDate,
               ]}
             >
-              {tSafe(
-                'last_synced',
-                'Last synced:'
-              )}{' '}
-              {new Date(
-                item.last_synced
-              ).toLocaleDateString()}
+              {tSafe('last_synced', 'Last synced:')}{' '}
+              {new Date(item.last_synced).toLocaleDateString()}
             </AppText>
           )}
         </View>
-
-        <Switch
-          value={
-            item.enabled !== false
-          }
-          onValueChange={() =>
-            toggleSync(item)
-          }
-          trackColor={{
-            false:
-              theme.border.default,
-            true:
-              theme.brand.primary,
-          }}
-          thumbColor={
-            isDark
-              ? theme.surface.elevated
-              : theme.text.inverse
-          }
-        />
-
+  
         <TouchableOpacity
-          onPress={() =>
-            handleEditCalendar(
-              item
-            )
-          }
-          style={
-            styles.editCalendarButton
-          }
+          onPress={() => handleEditCalendar(item)}
+          style={styles.editCalendarButton}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={tSafe('edit_calendar', 'Edit calendar')}
         >
           <MaterialIcons
             name="edit"
             size={20}
-            color={
-              theme.icon.muted
-            }
+            color={theme.brand.primary}
           />
         </TouchableOpacity>
       </View>
@@ -4449,41 +4410,71 @@ const styles = StyleSheet.create({
   },
 
   // ---------------------------------------------------------------------------
-  // Calendar
-  // ---------------------------------------------------------------------------
+// Calendar
+// ---------------------------------------------------------------------------
 
-  calendarItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
+calendarItem: {
+  flexDirection: 'row',
+  alignItems: 'flex-start',   // ← was 'center' — that's the misalignment
+  gap: 8,                     // ← replaces editCalendarButton.marginLeft
+  marginBottom: 16,
+},
 
-  calendarInfo: {
-    flex: 1,
-  },
+calendarInfo: {
+  flex: 1,
+  minWidth: 0,                // ← lets long names truncate instead of pushing the edit button off-screen
+},
 
-  calendarName: {
-    fontSize: 15,
-    fontWeight: '600',
-    marginBottom: 2,
-  },
+calendarNameRow: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  // justifyContent: 'space-between',   ← remove — was creating the big gap
+  gap: 8,
+  marginBottom: 3,
+},
 
-  calendarUrl: {
-    fontSize: 12,
-    marginBottom: 2,
-    marginRight: 10,
-  },
+calendarName: {
+  flexShrink: 1,              // ← still needed so long names shrink, not overflow
+  fontSize: 15,
+  fontWeight: '600',
+},
 
-  calendarDate: {
-    fontSize: 11,
-  },
+calendarUrl: {
+  fontSize: 12,
+  marginBottom: 2,
+},
 
-  editCalendarButton: {
-    padding: 8,
-    marginLeft: 8,
-  },
+calendarDate: {
+  fontSize: 11,
+},
 
+editCalendarButton: {
+  padding: 8,
+  // marginLeft: 8,           ← remove — gap on calendarItem handles spacing now
+  //                         the padding already keeps the icon away from the top edge
+},
+
+syncStatusBadge: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  paddingHorizontal: 8,
+  paddingVertical: 3,
+  borderRadius: 10,
+  gap: 5,
+  // add a tiny top offset so the pill's text baseline matches the name's
+  marginTop: 1,
+},
+
+syncStatusDot: {
+  width: 6,
+  height: 6,
+  borderRadius: 3,
+},
+
+syncStatusText: {
+  fontSize: 11,
+  fontWeight: '700',
+},
   // ---------------------------------------------------------------------------
   // Calendar Empty State
   // ---------------------------------------------------------------------------

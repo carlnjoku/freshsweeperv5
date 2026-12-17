@@ -14,9 +14,9 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "488D23ACF7535F1D93B25D767070926D"
-               BuildableName = "libPods-freshsweeper.a"
-               BlueprintName = "Pods-freshsweeper"
+               BlueprintIdentifier = "D3379A69182183967A6D88FF362439A9"
+               BuildableName = "libPods-Freshsweeper.a"
+               BlueprintName = "Pods-Freshsweeper"
                ReferencedContainer = "container:Pods.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>

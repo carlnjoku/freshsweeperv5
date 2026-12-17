@@ -499,6 +499,7 @@ import ROUTES from '../../constants/routes';
 import calculateDistance from '../../utils/calculateDistance';
 import { useNavigation } from '@react-navigation/native';
 import { getCityState } from '../../utils/getAddressFromCoordinates';
+
 import CleaningSummary from './CleaningSummary';
 import { MAP_BOX_SECRET_KEY } from '../../env';
 import { tSafe } from '../../utils/tSafe';
@@ -541,6 +542,7 @@ export default function SchedulePreview({ route }) {
   const [loading, setLoading] = useState(true);
   const [mapImageUrl, setMapImageUrl] = useState(null);
   const [mapError, setMapError] = useState(false);
+  const [stripeEligible, setStripeEligible] = useState(false);
 
   // Room counts & sizes
   const bedroomCount =
@@ -600,14 +602,38 @@ export default function SchedulePreview({ route }) {
     fetchSchedule();
   }, []);
 
+  // const fetchUser = async () => {
+  //   try {
+  //     const response = await userService.getUser(currentUserId);
+  //     const res = response.data;
+
+  //     // ... any user related logic (omitted for brevity)
+  //   } catch (e) {
+  //     console.log('Fetch user error:', e);
+  //   }
+  // };
+
   const fetchUser = async () => {
     try {
       const response = await userService.getUser(currentUserId);
       const res = response.data;
+  
+      const stripeAccountId =
+        res?.stripe_account_id ||
+        res?.stripeAccountId;
 
-      // ... any user related logic (omitted for brevity)
+      const isEligible = Boolean(
+        stripeAccountId &&
+        res?.onboarding_completed === true &&
+        res?.payouts_enabled === true
+      );
+
+      setStripeEligible(isEligible);
+  
+  
     } catch (e) {
       console.log('Fetch user error:', e);
+      setStripeEligible(false);
     }
   };
 
@@ -665,6 +691,11 @@ export default function SchedulePreview({ route }) {
     }
   };
 
+
+  const handleStripeSetup = () => {
+    navigation.navigate(ROUTES.cleaner_payout_settings);
+  };
+
   const handleOpenDirections = () => {
     const url = `https://www.google.com/maps/dir/?api=1&origin=${currentUser.location.latitude},${currentUser.location.longitude}&destination=${apartmentLat},${apartmentLng}&travelmode=driving`;
 
@@ -673,7 +704,23 @@ export default function SchedulePreview({ route }) {
     );
   };
 
-  const handleAccept = (group, acceptance) => {
+  // const handleAccept = (group, acceptance) => {
+  //   const data = {
+  //     cleanerId: currentUserId,
+  //     scheduleId,
+  //     requestId,
+  //     acceptance,
+  //     group: group.name,
+  //   };
+
+  //   console.log('Submit data', data);
+
+  //   userService.acceptCleaningRequest(data).then(() => {
+  //     navigation.navigate(ROUTES.cleaner_dashboard);
+  //   });
+  // };
+
+  const handleAccept = async (group, acceptance) => {
     const data = {
       cleanerId: currentUserId,
       scheduleId,
@@ -681,12 +728,66 @@ export default function SchedulePreview({ route }) {
       acceptance,
       group: group.name,
     };
-
-    console.log('Submit data', data);
-
-    userService.acceptCleaningRequest(data).then(() => {
+  
+    try {
+      console.log('Submit data', data);
+  
+      await userService.acceptCleaningRequest(data);
+  
       navigation.navigate(ROUTES.cleaner_dashboard);
-    });
+  
+    } catch (error) {
+      console.log(
+        'Cleaning request response error:',
+        error?.response?.data || error
+      );
+  
+      const detail = error?.response?.data?.detail;
+  
+      if (
+        detail?.code === 'STRIPE_ONBOARDING_REQUIRED'
+      ) {
+        setStripeEligible(false);
+  
+        Alert.alert(
+          'Stripe Setup Required',
+          detail.message ||
+            'Please complete your Stripe account setup before responding to cleaning requests.',
+          [
+            {
+              text: 'Cancel',
+              style: 'cancel',
+            },
+            {
+              text: 'Complete Setup',
+              onPress: handleStripeSetup,
+              
+            },
+          ]
+        );
+  
+        return;
+      }
+  
+      if (
+        detail?.code === 'STRIPE_VERIFICATION_UNAVAILABLE'
+      ) {
+        Alert.alert(
+          'Verification Unavailable',
+          detail.message ||
+            'We could not verify your Stripe account. Please try again shortly.'
+        );
+  
+        return;
+      }
+  
+      Alert.alert(
+        'Request Error',
+        typeof detail === 'string'
+          ? detail
+          : 'Unable to submit your response. Please try again.'
+      );
+    }
   };
 
   const handleDecline = () => {
@@ -975,12 +1076,15 @@ export default function SchedulePreview({ route }) {
           </View>
 
           {/* Cleaning Summary */}
+          
           <CleaningSummary
             checklist={checklist}
             assignedTo={assignedTo}
             handleAccept={handleAccept}
             schedule_status={schedule_status}
             isEditable={isEditable}
+            stripeEligible={stripeEligible}
+            onStripeSetup={handleStripeSetup}
           />
         </ScrollView>
       </View>

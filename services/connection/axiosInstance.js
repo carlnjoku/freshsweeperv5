@@ -26,7 +26,8 @@ const api = axios.create({
 
 api.interceptors.request.use(async (config) => {
     const token = await getAccessToken();
-    console.log('🔑 Token from storage:', token ? `${token.substring(0, 20)}...` : 'null');
+    // console.log('🔑 Token from storage:', token ? `${token.substring(0, 20)}...` : 'null');
+    console.log('🔑 Token from storage:', token ? `${token}` : 'null');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
       // console.log('✅ Header set:', config.headers.Authorization);

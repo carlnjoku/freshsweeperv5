@@ -17,6 +17,7 @@ import ExpoCrypto
 import ExpoDevice
 import EASClient
 import EmojiPickerModule
+import ExpoFaceCheck
 import ExpoFileSystem
 import ExpoFont
 import ExpoHaptics
@@ -30,6 +31,7 @@ import ExpoScreenOrientation
 import ExpoSharing
 import ExpoSplashScreen
 import EXUpdates
+import ExpoVideo
 import ExpoWebBrowser
 
 @objc(ExpoModulesProvider)
@@ -46,6 +48,7 @@ public class ExpoModulesProvider: ModulesProvider {
       DeviceModule.self,
       EASClientModule.self,
       EmojiPickerModule.self,
+      ExpoFaceCheckModule.self,
       FileSystemModule.self,
       FileSystemNextModule.self,
       FontLoaderModule.self,
@@ -60,6 +63,7 @@ public class ExpoModulesProvider: ModulesProvider {
       SharingModule.self,
       SplashScreenModule.self,
       UpdatesModule.self,
+      VideoModule.self,
       WebBrowserModule.self
     ]
   }

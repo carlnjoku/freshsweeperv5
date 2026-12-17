@@ -198,10 +198,7 @@ const UpcomingScheduleItem = ({
    * ---------------------------------------------------------
    */
 
-  if (
-    clockInStatus.status === 'past' &&
-    !isReplacementPending
-  ) {
+  if (clockInStatus.status === 'past') {
     return null;
   }
 
@@ -588,16 +585,16 @@ const UpcomingScheduleItem = ({
             )} */}
 
             {/* ------------------------------------------- */}
-{/* COUNTDOWN */}
-{/* ------------------------------------------- */}
+              {/* COUNTDOWN */}
+              {/* ------------------------------------------- */}
 
-{!isCancelled && countdownMessage && (
-  <View style={styles.countdownContainer}>
-    <Text style={styles.countdownText}>
-      {countdownMessage}
-    </Text>
-  </View>
-)}
+              {!isCancelled && countdownMessage && (
+                <View style={styles.countdownContainer}>
+                  <Text style={styles.countdownText}>
+                    {countdownMessage}
+                  </Text>
+                </View>
+              )}
 
 {/* ------------------------------------------- */}
 {/* VIEW DETAILS */}

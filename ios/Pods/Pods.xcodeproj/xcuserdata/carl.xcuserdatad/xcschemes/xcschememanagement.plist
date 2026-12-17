@@ -144,6 +144,11 @@
 			<key>isShown</key>
 			<false/>
 		</dict>
+		<key>ExpoFaceCheck.xcscheme</key>
+		<dict>
+			<key>isShown</key>
+			<false/>
+		</dict>
 		<key>ExpoFileSystem-ExpoFileSystem_privacy.xcscheme</key>
 		<dict>
 			<key>isShown</key>
@@ -219,6 +224,11 @@
 			<key>isShown</key>
 			<false/>
 		</dict>
+		<key>ExpoVideo.xcscheme</key>
+		<dict>
+			<key>isShown</key>
+			<false/>
+		</dict>
 		<key>ExpoWebBrowser.xcscheme</key>
 		<dict>
 			<key>isShown</key>
@@ -245,6 +255,16 @@
 			<false/>
 		</dict>
 		<key>GTMSessionFetcher.xcscheme</key>
+		<dict>
+			<key>isShown</key>
+			<false/>
+		</dict>
+		<key>Google-Maps-iOS-Utils.xcscheme</key>
+		<dict>
+			<key>isShown</key>
+			<false/>
+		</dict>
+		<key>GoogleMaps.xcscheme</key>
 		<dict>
 			<key>isShown</key>
 			<false/>
@@ -284,7 +304,7 @@
 			<key>isShown</key>
 			<false/>
 		</dict>
-		<key>Pods-freshsweeper.xcscheme</key>
+		<key>Pods-Freshsweeper.xcscheme</key>
 		<dict>
 			<key>isShown</key>
 			<false/>
@@ -825,6 +845,16 @@
 			<false/>
 		</dict>
 		<key>react-native-get-random-values.xcscheme</key>
+		<dict>
+			<key>isShown</key>
+			<false/>
+		</dict>
+		<key>react-native-google-maps-GoogleMapsPrivacy.xcscheme</key>
+		<dict>
+			<key>isShown</key>
+			<false/>
+		</dict>
+		<key>react-native-google-maps.xcscheme</key>
 		<dict>
 			<key>isShown</key>
 			<false/>

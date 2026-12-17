@@ -1459,8 +1459,8 @@ export default function MainHostStack() {
           component={AddProperty}
           options={{
             title: tSafe(
-              'add_apartment_title',
-              'Add Apartment'
+              'add_property_title',
+              'Add Property'
             ),
           }}
         />

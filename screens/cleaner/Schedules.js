@@ -979,6 +979,7 @@ import React, {
   useState,
   useContext,
   useCallback,
+  useMemo
 } from 'react';
 
 import {
@@ -1034,6 +1035,21 @@ const parseLocalDate = (dateStr) => {
   );
 };
 
+const getRequestScheduleStatus = (request) => {
+  if (!request) return '';
+
+  // Prefer the fully nested path; fall back to the flatter shape.
+  return String(
+    request?.schedule?.schedule?.status ||
+    request?.schedule?.status ||
+    ''
+  )
+    .trim()
+    .toLowerCase();
+};
+
+const isOpenRequest = (request) =>
+  getRequestScheduleStatus(request) === 'open';
 
 
 export default function Schedules({
@@ -1044,7 +1060,7 @@ export default function Schedules({
     isDark,
   } = useTheme();
 
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const {
     currentUserId,
@@ -1120,11 +1136,6 @@ export default function Schedules({
    * ---------------------------------------------------------
    */
 
-  useEffect(() => {
-    fetchSchedules();
-    fetchRequests();
-  }, [navigation]);
-
 
   /*
    * ---------------------------------------------------------
@@ -1134,8 +1145,10 @@ export default function Schedules({
 
   useFocusEffect(
     useCallback(() => {
+      if (!currentUserId) return;
       fetchSchedules();
-    }, [])
+      fetchRequests();
+    }, [currentUserId])
   );
 
 
@@ -1145,28 +1158,78 @@ export default function Schedules({
    * ---------------------------------------------------------
    */
 
-  const fetchRequests =
-    async () => {
-      try {
-        const res =
-          await userService
-            .getMyCleaningRequest(
-              currentUserId
-            );
+  // const fetchRequests =
+  //   async () => {
+  //     try {
+  //       const res =
+  //         await userService
+  //           .getMyCleaningRequest(
+  //             currentUserId
+  //           );
 
+  //           if (__DEV__) {
+  //             console.log('[Schedules] fetched', res.data?.length ?? 0, 'requests');
+  //           }
+
+  //       // setCleaningRequests(
+  //       //   res.data || []
+  //       // );
+
+  //       setCleaningRequests(prev => {
+  //         const next = res.data || [];
+          
+  //         // Skip if identical (same length + same IDs in order)
+  //         if (
+  //           prev.length === next.length &&
+  //           prev.every((p, i) => 
+  //             (p._id || p.requestId) === (next[i]._id || next[i].requestId)
+  //           )
+  //         ) {
+  //           return prev;  // ← same reference, no re-render cascade
+  //         }
+          
+  //         return next;
+  //       });
+
+  //     } catch (e) {
+  //       console.log(e);
+  //     }
+  //   };
+
+
+  const fetchRequests = async () => {
+    try {
+      const res = await userService.getMyCleaningRequest(currentUserId);
+      const raw = Array.isArray(res.data) ? res.data : [];
+  
+      const filtered = raw.filter(isOpenRequest);
+  
+      if (__DEV__) {
         console.log(
-          'Requets---Y',
-          res.data
+          '[Schedules] fetched',
+          raw.length,
+          'requests, kept',
+          filtered.length
         );
-
-        setCleaningRequests(
-          res.data || []
-        );
-      } catch (e) {
-        console.log(e);
       }
-    };
-
+  
+      setCleaningRequests((prev) => {
+        if (
+          prev.length === filtered.length &&
+          prev.every(
+            (p, i) =>
+              String(p?._id || p?.requestId) ===
+              String(filtered[i]?._id || filtered[i]?.requestId)
+          )
+        ) {
+          return prev;
+        }
+        return filtered;
+      });
+    } catch (e) {
+      console.log(e);
+    }
+  };
 
   /*
    * ---------------------------------------------------------
@@ -1177,80 +1240,40 @@ export default function Schedules({
   const fetchSchedules =
     async () => {
       try {
-        const res =
-          await userService
-            .getSchedulesAssignedToCleaner(
-              currentUserId
-            );
+        const res = await userService.getSchedulesAssignedToCleaner(currentUserId);
 
-        const data =
-          res.data;
+        const data = Array.isArray(res.data) ? res.data : [];
 
-          console.log(
-            '========== CLEANER SCHEDULE DEBUG =========='
-          );
           
-          console.log(
-            'Current cleaner ID:',
-            currentUserId
-          );
           
-          console.log(
-            'Total schedules returned by API:',
-            data?.length
-          );
-          
-          console.log(
-            'Schedules returned by API:',
-            JSON.stringify(
-              data?.map(schedule => ({
-                _id: schedule._id,
-                status: schedule.status,
-                nestedStatus: schedule.schedule?.status,
-                assignedTo: schedule.assignedTo?.map(assignment => ({
-                  cleanerId: assignment.cleanerId,
-                  status: assignment.status,
-                  last_cancelled_cleaner_id:
-                    assignment.last_cancelled_cleaner_id,
-                })),
-                cleaningDate: schedule.schedule?.cleaning_date,
-              })),
-              null,
-              2
-            )
-          );
-          
-          console.log(
-            '============================================'
-          );
         /*
          * ---------------------------------------------------
          * REQUESTS
          * ---------------------------------------------------
          */
 
-        const requestsSchedules =
-          data.filter(
-            (schedule) => {
-              const assignment =
-                schedule.assignedTo?.find(
-                  (c) =>
-                    c.cleanerId ===
-                    currentUserId
-                );
+        // const requestsSchedules =
+        //   data.filter(
+        //     (schedule) => {
+        //       const assignment =
+        //         schedule.assignedTo?.find(
+        //           (c) =>
+        //             c.cleanerId ===
+        //             currentUserId
+        //         );
 
-              const status =
-                assignment?.status
-                  ?.toLowerCase();
+        //       const status =
+        //         assignment?.status
+        //           ?.toLowerCase();
 
-              return [
-                'pending',
-                'requested',
-                'invited',
-                'pending_acceptance',
-              ].includes(status);
-            }
-          );
+        //       return [
+        //         'pending',
+        //         'requested',
+        //         'invited',
+        //         'pending_acceptance',
+        //       ].includes(status);
+        //     }
+        //   );
 
 
         /*

@@ -11,6 +11,6 @@
 #endif
 
 
-FOUNDATION_EXPORT double Pods_freshsweeperVersionNumber;
-FOUNDATION_EXPORT const unsigned char Pods_freshsweeperVersionString[];
+FOUNDATION_EXPORT double Pods_FreshsweeperVersionNumber;
+FOUNDATION_EXPORT const unsigned char Pods_FreshsweeperVersionString[];
 

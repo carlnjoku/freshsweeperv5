@@ -12,10 +12,12 @@ import React, {
     StyleSheet,
     Keyboard,
     StatusBar,
+    ScrollView,
     ActivityIndicator,
     TouchableOpacity,
     KeyboardAvoidingView,
     Platform,
+    InputAccessoryView,   // ← add
   } from 'react-native';
   
   import { TextInput } from 'react-native-paper';
@@ -50,6 +52,9 @@ import React, {
   
     const { theme, isDark } = useTheme();
   
+    const PHONE_INPUT_ACCESSORY_ID = 'phone-input-accessory';
+  
+
     const styles = useMemo(
       () => createStyles(theme),
       [theme]
@@ -387,25 +392,25 @@ import React, {
   
     return (
       <SafeAreaView
-        style={styles.safeArea}
-        edges={['bottom']}
-      >
-        <StatusBar
-          barStyle={
-            isDark
-              ? 'light-content'
-              : 'dark-content'
-          }
-          backgroundColor={theme.background.default}
-        />
+      style={styles.safeArea}
+      edges={['bottom']}
+    >
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background.default}
+      />
   
-        <KeyboardAvoidingView
-          style={styles.keyboardContainer}
-          behavior={
-            Platform.OS === 'ios'
-              ? 'padding'
-              : undefined
+      <KeyboardAvoidingView
+        style={styles.keyboardContainer}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={
+            Platform.OS === 'ios' ? 'interactive' : 'on-drag'
           }
+          showsVerticalScrollIndicator={false}
         >
           <View style={styles.container}>
   
@@ -504,9 +509,15 @@ import React, {
   
               <TextInput
                 mode="outlined"
+                keyboardType="phone-pad"
+                returnKeyType="done"                                          // ← add
+                blurOnSubmit                                                  // ← add
+                onSubmitEditing={Keyboard.dismiss}                            // ← add
+                inputAccessoryViewID={                                        // ← add
+                  Platform.OS === 'ios' ? PHONE_INPUT_ACCESSORY_ID : undefined
+                }
                 value={code}
                 onChangeText={handleCodeChange}
-                keyboardType="number-pad"
                 maxLength={CODE_LENGTH}
                 placeholder="000000"
                 placeholderTextColor={
@@ -682,10 +693,38 @@ import React, {
                 {tSafe('go_back', 'Go back')}
               </AppText>
             </TouchableOpacity>
-  
           </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+        </ScrollView>
+    </KeyboardAvoidingView>
+    {Platform.OS === 'ios' && (
+        <InputAccessoryView nativeID={PHONE_INPUT_ACCESSORY_ID}>
+          <View
+            style={[
+              styles.accessoryBar,
+              {
+                backgroundColor: theme.surface.elevated,
+                borderTopColor: theme.border.default,
+              },
+            ]}
+          >
+            <TouchableOpacity
+              onPress={Keyboard.dismiss}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <AppText
+                style={[
+                  styles.accessoryDoneText,
+                  { color: theme.brand.primary },
+                ]}
+              >
+                {tSafe('done', 'Done')}
+              </AppText>
+            </TouchableOpacity>
+          </View>
+        </InputAccessoryView>
+      )}
+  </SafeAreaView>
     );
   }
   
@@ -707,13 +746,17 @@ import React, {
     },
   
     container: {
-      flex: 1,
+      flexGrow: 1,
       paddingHorizontal: 22,
       paddingTop: 35,
+      paddingBottom: 30,
       alignItems: 'center',
       backgroundColor: theme.background.default,
     },
   
+    scrollContent: {
+      flexGrow: 1,
+    },
     iconContainer: {
       width: 95,
       height: 95,
@@ -804,6 +847,19 @@ import React, {
       justifyContent: 'center',
       gap: 8,
       marginTop: 35,
+    },
+    accessoryBar: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    
+    accessoryDoneText: {
+      fontSize: 16,
+      fontWeight: '600',
     },
   
   });

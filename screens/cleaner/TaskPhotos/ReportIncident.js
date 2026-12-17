@@ -8466,36 +8466,115 @@ const ReportIncident = ({
      IMAGE PICKER
   ======================================================= */
 
+  // const openImageLibrary = useCallback(async () => {
+  //   if (isReadOnly) {
+  //     return;
+  //   }
+
+  //   const remainingSlots =
+  //     MAX_IMAGES_UPLOAD - selectedImages.length;
+
+  //   if (remainingSlots <= 0) {
+  //     Alert.alert(
+  //       'Photo Limit Reached',
+  //       `You can upload a maximum of ${MAX_IMAGES_UPLOAD} photos per incident.`
+  //     );
+
+  //     return;
+  //   }
+
+  //   try {
+  //     const permission =
+  //       await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+  //     if (!permission.granted) {
+  //       Alert.alert(
+  //         'Permission Required',
+  //         'Please allow photo library access to select incident photos.'
+  //       );
+
+  //       return;
+  //     }
+
+  //     const result =
+  //       await ImagePicker.launchImageLibraryAsync({
+  //         mediaTypes: ['images'],
+  //         allowsMultipleSelection: true,
+  //         selectionLimit: remainingSlots,
+  //         quality: 0.8,
+  //         allowsEditing: false,
+  //       });
+
+  //     if (result.canceled) {
+  //       return;
+  //     }
+
+  //     const assets = Array.isArray(result.assets)
+  //       ? result.assets
+  //       : [];
+
+  //     const newImages = assets
+  //       .filter((asset) => asset?.uri)
+  //       .map((asset) => ({
+  //         uri: asset.uri,
+  //         fileName:
+  //           asset.fileName ||
+  //           `incident-${Date.now()}-${Math.random()
+  //             .toString(36)
+  //             .slice(2)}.jpg`,
+  //         mimeType: asset.mimeType || 'image/jpeg',
+  //       }));
+
+  //     setSelectedImages((previousImages) => {
+  //       const availableSlots =
+  //         MAX_IMAGES_UPLOAD - previousImages.length;
+
+  //       if (newImages.length > availableSlots) {
+  //         Alert.alert(
+  //           'Photo Limit Reached',
+  //           `Only ${availableSlots} additional photo(s) can be selected.`
+  //         );
+  //       }
+
+  //       return [
+  //         ...previousImages,
+  //         ...newImages.slice(0, availableSlots),
+  //       ];
+  //     });
+  //   } catch (error) {
+  //     console.error(
+  //       'Error opening image library:',
+  //       error?.message || error
+  //     );
+
+  //     Alert.alert(
+  //       'Photo Selection Failed',
+  //       'Unable to open your photo library. Please try again.'
+  //     );
+  //   }
+  // }, [isReadOnly, selectedImages.length]);
+
+
   const openImageLibrary = useCallback(async () => {
     if (isReadOnly) {
       return;
     }
-
+  
     const remainingSlots =
       MAX_IMAGES_UPLOAD - selectedImages.length;
-
+  
     if (remainingSlots <= 0) {
       Alert.alert(
         'Photo Limit Reached',
         `You can upload a maximum of ${MAX_IMAGES_UPLOAD} photos per incident.`
       );
-
+  
       return;
     }
-
+  
     try {
-      const permission =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        Alert.alert(
-          'Permission Required',
-          'Please allow photo library access to select incident photos.'
-        );
-
-        return;
-      }
-
+      // Uses the system photo picker on supported Android versions without
+      // requesting broad READ_MEDIA_IMAGES / READ_MEDIA_VIDEO permissions.
       const result =
         await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ['images'],
@@ -8504,15 +8583,15 @@ const ReportIncident = ({
           quality: 0.8,
           allowsEditing: false,
         });
-
+  
       if (result.canceled) {
         return;
       }
-
+  
       const assets = Array.isArray(result.assets)
         ? result.assets
         : [];
-
+  
       const newImages = assets
         .filter((asset) => asset?.uri)
         .map((asset) => ({
@@ -8524,18 +8603,18 @@ const ReportIncident = ({
               .slice(2)}.jpg`,
           mimeType: asset.mimeType || 'image/jpeg',
         }));
-
+  
       setSelectedImages((previousImages) => {
         const availableSlots =
           MAX_IMAGES_UPLOAD - previousImages.length;
-
+  
         if (newImages.length > availableSlots) {
           Alert.alert(
             'Photo Limit Reached',
             `Only ${availableSlots} additional photo(s) can be selected.`
           );
         }
-
+  
         return [
           ...previousImages,
           ...newImages.slice(0, availableSlots),
@@ -8546,7 +8625,7 @@ const ReportIncident = ({
         'Error opening image library:',
         error?.message || error
       );
-
+  
       Alert.alert(
         'Photo Selection Failed',
         'Unable to open your photo library. Please try again.'

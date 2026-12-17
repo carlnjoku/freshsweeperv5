@@ -3036,50 +3036,69 @@ export default function ICalendar({ route }) {
   // --------------------------------------------------
 
   const toggleSync = useCallback(
-    async calendar => {
+    async (calendar) => {
       if (!calendar?._id) {
         Alert.alert(
           tSafe('error_title', 'Error'),
-          tSafe(
-            'calendar_id_missing',
-            'The calendar ID is missing.'
-          )
+          tSafe('calendar_id_missing', 'The calendar ID is missing.')
         );
         return;
       }
-
+  
       const calendarId = calendar._id;
       const nextEnabled = calendar.enabled === false;
-
-      setSyncingIds(previous =>
+  
+      setSyncingIds((previous) =>
         previous.includes(calendarId)
           ? previous
           : [...previous, calendarId]
       );
-
-      // Update the displayed switch optimistically.
-      setSyncedCalendars(previous =>
-        previous.map(item =>
+  
+      // Optimistic update.
+      setSyncedCalendars((previous) =>
+        previous.map((item) =>
           item._id === calendarId
             ? { ...item, enabled: nextEnabled }
             : item
         )
       );
-
+  
       try {
-        await userService.updateSyncCalendar(
-          calendarId,
-          { enabled: nextEnabled }
-        );
-
+        // The backend requires the FULL calendar object, not just `enabled`:
+        //   • platform    — matched by the backend to find the record
+        //   • ical_url    — required by Pydantic (HttpUrl)
+        //   • enabled     — the field we're toggling
+        //   • status      — keeps "paused"/"linked" in sync with enabled
+        await userService.updateCalendar({
+          aptId: propertyId,
+          calendar: {
+            platform: calendar.platform,
+            ical_url:
+              calendar.ical_url ||
+              calendar.calendar_url ||
+              '',
+            last_synced: calendar.last_synced || null,
+            status: nextEnabled ? 'linked' : 'paused',
+            assigned_cleaners: Array.isArray(calendar.assigned_cleaners)
+              ? calendar.assigned_cleaners
+              : [],
+            enabled: nextEnabled,
+  
+            // Preserve checklist fields so the backend doesn't drop them
+            custom_checklistId:
+              calendar.custom_checklistId ||
+              calendar.checklist_id ||
+              null,
+            checklist_details:
+              calendar.checklist_details || null,
+          },
+        });
+  
         await fetchSyncedCals();
       } catch (error) {
-        console.error(
-          'Error updating calendar sync:',
-          error
-        );
-
-        // Restore server state if the update fails.
+        console.error('Error updating calendar sync:', error);
+  
+        // Re-fetch to restore the server's truth after a failed toggle.
         try {
           await fetchSyncedCals();
         } catch (refreshError) {
@@ -3088,22 +3107,172 @@ export default function ICalendar({ route }) {
             refreshError
           );
         }
-
+  
         Alert.alert(
           tSafe('error_title', 'Error'),
-          tSafe(
-            'failed_update_sync',
-            'Failed to update synchronization status.'
-          )
+          error?.response?.data?.detail ||
+            tSafe(
+              'failed_update_sync',
+              'Failed to update synchronization status.'
+            )
         );
       } finally {
-        setSyncingIds(previous =>
-          previous.filter(id => id !== calendarId)
+        setSyncingIds((previous) =>
+          previous.filter((id) => id !== calendarId)
         );
       }
     },
-    [fetchSyncedCals]
+    [fetchSyncedCals, propertyId]
   );
+  
+  // const toggleSync = useCallback(
+  //   async (calendar) => {
+  //     if (!calendar?._id) {
+  //       Alert.alert(
+  //         tSafe('error_title', 'Error'),
+  //         tSafe('calendar_id_missing', 'The calendar ID is missing.')
+  //       );
+  //       return;
+  //     }
+  
+  //     const calendarId = calendar._id;
+  //     const nextEnabled = calendar.enabled === false;
+  
+  //     setSyncingIds((previous) =>
+  //       previous.includes(calendarId)
+  //         ? previous
+  //         : [...previous, calendarId]
+  //     );
+  
+  //     // Optimistic UI update.
+  //     setSyncedCalendars((previous) =>
+  //       previous.map((item) =>
+  //         item._id === calendarId
+  //           ? { ...item, enabled: nextEnabled }
+  //           : item
+  //       )
+  //     );
+  
+  //     try {
+  //       // Backend requires the FULL calendar payload — not just `enabled`.
+  //       // ical_url and platform are required by the Pydantic model.
+  //       await userService.updateSyncCalendar({
+  //         aptId: propertyId,
+  //         calendar: {
+  //           platform: calendar.platform,
+  //           ical_url:
+  //             calendar.ical_url ||
+  //             calendar.calendar_url ||
+  //             '',
+  //           last_synced: calendar.last_synced || null,
+  //           status: nextEnabled ? 'linked' : 'paused',
+  //           assigned_cleaners: Array.isArray(calendar.assigned_cleaners)
+  //             ? calendar.assigned_cleaners
+  //             : [],
+  //           enabled: nextEnabled,
+  //         },
+  //       });
+  
+  //       await fetchSyncedCals();
+  //     } catch (error) {
+  //       console.error('Error updating calendar sync:', error);
+  
+  //       // Roll back optimistic state by re-fetching.
+  //       try {
+  //         await fetchSyncedCals();
+  //       } catch (refreshError) {
+  //         console.error(
+  //           'Unable to restore calendar state:',
+  //           refreshError
+  //         );
+  //       }
+  
+  //       Alert.alert(
+  //         tSafe('error_title', 'Error'),
+  //         error?.response?.data?.detail ||
+  //           tSafe(
+  //             'failed_update_sync',
+  //             'Failed to update synchronization status.'
+  //           )
+  //       );
+  //     } finally {
+  //       setSyncingIds((previous) =>
+  //         previous.filter((id) => id !== calendarId)
+  //       );
+  //     }
+  //   },
+  //   [fetchSyncedCals, propertyId]
+  // );
+
+  // const toggleSync = useCallback(
+  //   async calendar => {
+  //     if (!calendar?._id) {
+  //       Alert.alert(
+  //         tSafe('error_title', 'Error'),
+  //         tSafe(
+  //           'calendar_id_missing',
+  //           'The calendar ID is missing.'
+  //         )
+  //       );
+  //       return;
+  //     }
+
+  //     const calendarId = calendar._id;
+  //     const nextEnabled = calendar.enabled === false;
+
+  //     setSyncingIds(previous =>
+  //       previous.includes(calendarId)
+  //         ? previous
+  //         : [...previous, calendarId]
+  //     );
+
+  //     // Update the displayed switch optimistically.
+  //     setSyncedCalendars(previous =>
+  //       previous.map(item =>
+  //         item._id === calendarId
+  //           ? { ...item, enabled: nextEnabled }
+  //           : item
+  //       )
+  //     );
+
+  //     try {
+  //       await userService.updateSyncCalendar(
+  //         calendarId,
+  //         { enabled: nextEnabled }
+  //       );
+
+  //       await fetchSyncedCals();
+  //     } catch (error) {
+  //       console.error(
+  //         'Error updating calendar sync:',
+  //         error
+  //       );
+
+  //       // Restore server state if the update fails.
+  //       try {
+  //         await fetchSyncedCals();
+  //       } catch (refreshError) {
+  //         console.error(
+  //           'Unable to restore calendar state:',
+  //           refreshError
+  //         );
+  //       }
+
+  //       Alert.alert(
+  //         tSafe('error_title', 'Error'),
+  //         tSafe(
+  //           'failed_update_sync',
+  //           'Failed to update synchronization status.'
+  //         )
+  //       );
+  //     } finally {
+  //       setSyncingIds(previous =>
+  //         previous.filter(id => id !== calendarId)
+  //       );
+  //     }
+  //   },
+  //   [fetchSyncedCals]
+  // );
 
   // --------------------------------------------------
   // Connected status summary
